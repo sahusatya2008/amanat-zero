@@ -42,6 +42,39 @@ export function rails() {
   return RAILS
 }
 
+/** Emergency stop for every real/real-shaped rail. Sandbox reads stay available. */
+export function killSwitchOn(): boolean {
+  return one<{ value: string }>('SELECT value FROM meta WHERE key = ?', 'kill_switch')?.value === 'ON'
+}
+
+export function setKillSwitch(on: boolean, actor: string) {
+  const value = on ? 'ON' : 'OFF'
+  run(
+    `INSERT INTO meta(key, value) VALUES('kill_switch', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    value,
+  )
+  appendAudit(actor, on ? 'kill_switch_engaged' : 'kill_switch_released', 'all_rails', { value })
+  return { kill_switch: value, actor }
+}
+
+/** NPCI non-user-initiated peak window: 10:00–13:00 and 17:00–21:30 IST. */
+export function isPeakHour(ts = Date.now()): boolean {
+  const ist = new Date(ts + 5.5 * 3_600_000)
+  const minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes()
+  return (minutes >= 600 && minutes < 780) || (minutes >= 1020 && minutes < 1290)
+}
+
+export function peakHourPolicy() {
+  return {
+    timezone: 'Asia/Kolkata',
+    blocked_windows: ['10:00-13:00', '17:00-21:30'],
+    applies_to: 'non-user-initiated UPI Autopay executions',
+    action: 'DEFER',
+    note: 'Re-verify against the current NPCI consolidated circular before launch.',
+  }
+}
+
 function serverPrivateKey(): string {
   const existing = one<{ value: string }>('SELECT value FROM meta WHERE key = ?', 'server_private_key')
   if (existing) return existing.value
@@ -277,6 +310,222 @@ export function setMandateState(id: string, state: 'ACTIVE' | 'SUSPENDED', actor
   return getMandate(id)
 }
 
+/* -------------------------------------------------------------------------- */
+/* UPI Autopay / eMandate surface                                              */
+/* -------------------------------------------------------------------------- */
+
+const VALID_EMANDATE_STATES = ['REGISTERED', 'ACTIVE', 'PAUSED', 'REVOKED', 'EXPIRED'] as const
+const VALID_FREQUENCIES = ['AS_PER_MANDATE', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const
+
+function assertEmandateState(state: string): asserts state is (typeof VALID_EMANDATE_STATES)[number] {
+  if (!(VALID_EMANDATE_STATES as readonly string[]).includes(state)) {
+    throw new AppError(`invalid eMandate state: ${state}`)
+  }
+}
+
+export function getEmandate(id: string) {
+  const row = one<any>('SELECT * FROM upi_emandates WHERE id = ?', id)
+  if (!row) throw new AppError('eMandate not found', 404, 'NOT_FOUND')
+  return { ...row, payee_scope: JSON.parse(row.payee_scope_json) }
+}
+
+export function listEmandates() {
+  return many<any>(
+    'SELECT id, mandate_id, partner_ref, state, amount_cap_paise, valid_until, frequency, sequence_num, attempt_count, created_at FROM upi_emandates ORDER BY created_at DESC LIMIT 200',
+  )
+}
+
+/** Payer-signed request to derive the narrowest possible UPI eMandate. */
+export function createEmandate(input: any) {
+  const { id, sig, ...fields } = input ?? {}
+  if (!id || !sig) throw new AppError('id and sig are required')
+  if (fields.action !== 'CREATE') throw new AppError('eMandate action must be CREATE')
+  if (!fields.mandate_id || !Number.isInteger(fields.amount_cap_paise) || fields.amount_cap_paise <= 0) {
+    throw new AppError('mandate_id and positive amount_cap_paise are required')
+  }
+  if (!Number.isInteger(fields.valid_until) || !fields.frequency || !fields.nonce || !Number.isInteger(fields.created_at)) {
+    throw new AppError('valid_until, frequency, nonce and created_at are required')
+  }
+  if (!(VALID_FREQUENCIES as readonly string[]).includes(fields.frequency)) {
+    throw new AppError('unsupported eMandate frequency')
+  }
+
+  const expectedId = hashId(DOMAIN.emandate, fields)
+  if (expectedId !== id) throw new AppError('eMandate id does not match canonical payload', 400, 'ID_MISMATCH')
+
+  const mandateRow = getMandate(fields.mandate_id)
+  if (mandateRow.state !== 'ACTIVE') throw new AppError('mandate is not active', 403, 'MANDATE_INACTIVE')
+  const mandate = mandateRow.mandate
+  if (fields.amount_cap_paise > mandate.per_txn_cap_paise) {
+    throw new AppError('eMandate cap exceeds Amanat mandate cap', 403, 'CAP_VIOLATION')
+  }
+  if (fields.valid_until > mandate.valid_until) {
+    throw new AppError('eMandate expiry exceeds Amanat mandate expiry', 403, 'EXPIRY_VIOLATION')
+  }
+  if (fields.valid_until <= Date.now()) throw new AppError('eMandate expiry must be in the future')
+
+  const payerKey = principalPublicKey(mandate.payer)
+  if (!payerKey || !verifyFields(DOMAIN.emandate, fields, sig, payerKey)) {
+    throw new AppError('invalid eMandate signature', 401, 'BAD_SIGNATURE')
+  }
+
+  const ts = Date.now()
+  const partnerRef = 'SANDBOX-EMANDATE-' + randomUUID()
+  run(
+    `INSERT INTO upi_emandates(id, mandate_id, partner_ref, state, amount_cap_paise, valid_until,
+      frequency, payee_scope_json, sequence_num, attempt_count, peak_hour_policy, created_at, updated_at)
+     VALUES(?,?,?,'REGISTERED',?,?,?,?,1,0,?,?,?)`,
+    id,
+    mandateRow.id,
+    partnerRef,
+    fields.amount_cap_paise,
+    fields.valid_until,
+    fields.frequency,
+    canonical(mandate.payee_scope),
+    canonical(peakHourPolicy()),
+    ts,
+    ts,
+  )
+  appendConsent(mandate.payer, 'emandate_requested', id, {
+    amount_cap_paise: fields.amount_cap_paise,
+    valid_until: fields.valid_until,
+    frequency: fields.frequency,
+    note: 'Requires UPI app AFA in a real integration; simulated here.',
+  })
+  appendAudit(mandate.payer, 'emandate_created', id, { partner_ref: partnerRef })
+  return getEmandate(id)
+}
+
+/** Payer-signed transition. ACTIVE means simulated UPI AFA has completed. */
+export function setEmandateState(id: string, input: any) {
+  const { state, nonce, created_at, actor, signature } = input ?? {}
+  if (!state || !nonce || !Number.isInteger(created_at) || !actor || !signature) {
+    throw new AppError('state, nonce, created_at, actor and signature are required')
+  }
+  assertEmandateState(state)
+  const row = getEmandate(id)
+  const mandate = getMandate(row.mandate_id)
+  if (actor !== mandate.payer_id) throw new AppError('only the payer may change eMandate state', 403)
+  const fields = { action: 'STATE', emandate_id: id, state, nonce, created_at, actor }
+  const payerKey = principalPublicKey(mandate.payer_id)
+  if (!payerKey || !verifyFields(DOMAIN.emandate, fields, signature, payerKey)) {
+    throw new AppError('invalid eMandate state signature', 401, 'BAD_SIGNATURE')
+  }
+  const allowed: Record<string, string[]> = {
+    REGISTERED: ['ACTIVE', 'REVOKED'],
+    ACTIVE: ['PAUSED', 'REVOKED', 'EXPIRED'],
+    PAUSED: ['ACTIVE', 'REVOKED', 'EXPIRED'],
+    REVOKED: [],
+    EXPIRED: [],
+  }
+  if (!allowed[row.state].includes(state)) {
+    throw new AppError(`cannot move eMandate from ${row.state} to ${state}`, 409, 'INVALID_TRANSITION')
+  }
+  run('UPDATE upi_emandates SET state = ?, updated_at = ? WHERE id = ?', state, Date.now(), id)
+  appendConsent(actor, `emandate_${state.toLowerCase()}`, id, { previous_state: row.state })
+  appendAudit(actor, 'emandate_state_changed', id, { from: row.state, to: state })
+  return getEmandate(id)
+}
+
+function checkEmandateForCharge(
+  mandateId: string,
+  amountPaise: number,
+  sequenceNum: any,
+  userInitiated: boolean,
+) {
+  const row = one<any>(
+    'SELECT * FROM upi_emandates WHERE mandate_id = ? ORDER BY created_at DESC LIMIT 1',
+    mandateId,
+  )
+  if (!row) return { ok: true, emandate: null, sequence_num: null, attempt_count: null }
+
+  if (row.state !== 'ACTIVE') {
+    throw new AppError(`eMandate is ${row.state}`, 403, 'EMANDATE_INACTIVE')
+  }
+  if (amountPaise > row.amount_cap_paise) {
+    throw new AppError('amount exceeds eMandate cap', 403, 'EMANDATE_CAP_VIOLATION')
+  }
+  if (Date.now() > row.valid_until) throw new AppError('eMandate expired', 403, 'EMANDATE_EXPIRED')
+  if (!userInitiated && isPeakHour()) {
+    throw new AppError('non-user-initiated execution deferred during NPCI peak hours', 409, 'PEAK_HOUR_DEFERRED')
+  }
+
+  let sequence = row.sequence_num
+  let attempts = row.attempt_count
+  if (sequenceNum !== undefined) {
+    if (!Number.isInteger(sequenceNum) || sequenceNum < 1) throw new AppError('invalid sequence_num')
+    if (sequenceNum < sequence) throw new AppError('stale sequence number', 409, 'SEQUENCE_STALE')
+    if (sequenceNum > sequence) {
+      sequence = sequenceNum
+      attempts = 0
+    }
+  }
+  if (attempts >= 4) {
+    throw new AppError('one attempt plus three retries exhausted for this sequence', 409, 'RETRY_LIMIT')
+  }
+  attempts += 1
+  run(
+    'UPDATE upi_emandates SET sequence_num = ?, attempt_count = ?, updated_at = ? WHERE id = ?',
+    sequence,
+    attempts,
+    Date.now(),
+    row.id,
+  )
+  return { ok: true, emandate: getEmandate(row.id), sequence_num: sequence, attempt_count: attempts }
+}
+
+function resetEmandateAttempts(mandateId: string) {
+  run(
+    "UPDATE upi_emandates SET attempt_count = 0, updated_at = ? WHERE mandate_id = ? AND state = 'ACTIVE'",
+    Date.now(),
+    mandateId,
+  )
+}
+
+/** Partner-originated, signed webhook. Deduped by event id; never trusts body alone. */
+export function processPartnerWebhook(input: any) {
+  const { id, event_type, payload, signer, signature, received_at } = input ?? {}
+  if (!id || !event_type || !payload || !signer || !signature || !Number.isInteger(received_at)) {
+    throw new AppError('id, event_type, payload, signer, signature and received_at are required')
+  }
+  if (one('SELECT 1 FROM webhook_events WHERE id = ?', id)) {
+    return { ok: true, duplicate: true, id }
+  }
+  const identityFields = { event_type, payload, signer, received_at }
+  const expectedId = hashId(DOMAIN.webhook, identityFields)
+  if (expectedId !== id) throw new AppError('webhook id mismatch', 400, 'ID_MISMATCH')
+  const fields = { id, event_type, payload, signer, received_at }
+  const signerKey = principalPublicKey(signer)
+  if (!signerKey || !verifyFields(DOMAIN.webhook, fields, signature, signerKey)) {
+    throw new AppError('invalid webhook signature', 401, 'BAD_SIGNATURE')
+  }
+
+  let decision = 'RECORDED'
+  if (event_type === 'emandate.state' && payload.partner_ref && payload.state) {
+    assertEmandateState(payload.state)
+    const updated = run(
+      'UPDATE upi_emandates SET state = ?, updated_at = ? WHERE partner_ref = ?',
+      payload.state,
+      Date.now(),
+      payload.partner_ref,
+    )
+    decision = updated.changes ? 'EMANDATE_UPDATED' : 'EMANDATE_NOT_FOUND'
+  }
+  run(
+    `INSERT INTO webhook_events(id, event_type, signer, payload_json, signature, decision, received_at)
+     VALUES(?,?,?,?,?,?,?)`,
+    id,
+    event_type,
+    signer,
+    canonical(payload),
+    signature,
+    decision,
+    received_at,
+  )
+  appendAudit(signer, 'partner_webhook_accepted', id, { event_type, decision })
+  return { ok: true, duplicate: false, id, decision }
+}
+
 export function registerAttestation(input: any) {
   const { id, sig, ...fields } = input ?? {}
   if (!id || !sig) throw new AppError('id and sig are required')
@@ -488,6 +737,7 @@ export function finalizeLock(lockId: string, action: 'release' | 'cancel', reaso
   const receiptId = createReceipt(settlement, charge, mandate.payer_id)
   run("UPDATE escrow_locks SET state = 'RELEASED' WHERE id = ?", lockId)
   run("UPDATE charges SET state = 'SETTLED', reason = NULL WHERE id = ?", charge.id)
+  resetEmandateAttempts(lock.mandate_id)
   appendConsent(mandate.payer_id, 'settlement_released', settlementId, {
     amount_paise: lock.amount_paise,
     fee_paise: charge.fee_paise,
@@ -514,6 +764,8 @@ export function attemptCharge(input: any) {
     hold = false,
     caller,
     caller_sig,
+    sequence_num,
+    user_initiated,
   } = input ?? {}
 
   if (!mandate_id || !Number.isInteger(amount_paise) || amount_paise <= 0 || !payee || !nonce || !idempotency_key || !caller || !caller_sig) {
@@ -521,6 +773,7 @@ export function attemptCharge(input: any) {
   }
   const existing = one<any>('SELECT * FROM charges WHERE idempotency_key = ?', idempotency_key)
   if (existing) return { ...chargeDetail(existing.id), replayed: true }
+  if (killSwitchOn()) throw new AppError('all rails disabled by kill switch', 503, 'RAILS_DISABLED')
 
   const mandateRow = one<any>('SELECT * FROM mandates WHERE id = ?', mandate_id)
   if (!mandateRow) throw new AppError('mandate not found', 404)
@@ -531,7 +784,9 @@ export function attemptCharge(input: any) {
   const authorityId = mandate.agent_id || mandate.payer
   if (caller !== authorityId) throw new AppError('caller is not authorised under this mandate', 403, 'UNAUTHORIZED_CALLER')
   const authorityKey = principalPublicKey(authorityId)
-  const chargeFields = { mandate_id, amount_paise, payee, rail, invoice_hash, nonce, idempotency_key }
+  const chargeFields: any = { mandate_id, amount_paise, payee, rail, invoice_hash, nonce, idempotency_key }
+  if (sequence_num !== undefined) chargeFields.sequence_num = sequence_num
+  if (user_initiated !== undefined) chargeFields.user_initiated = user_initiated
   if (!authorityKey || !verifyFields(DOMAIN.charge, chargeFields, caller_sig, authorityKey)) {
     throw new AppError('invalid caller signature', 401, 'BAD_SIGNATURE')
   }
@@ -552,6 +807,7 @@ export function attemptCharge(input: any) {
   if (one('SELECT 1 FROM mandate_usage WHERE mandate_id = ? AND nonce = ?', mandate_id, nonce)) {
     throw new AppError('nonce already used', 409, 'REPLAY')
   }
+  const emandateCheck = checkEmandateForCharge(mandate_id, amount_paise, sequence_num, user_initiated === true)
 
   const provided = attestation_ids
     .map((id: string) => one<any>('SELECT * FROM attestations WHERE id = ?', id))
@@ -600,7 +856,13 @@ export function attemptCharge(input: any) {
   )
   run("UPDATE charges SET state = 'LOCKED' WHERE id = ?", chargeId)
   appendConsent(mandate.payer, 'charge_authorized', chargeId, { amount_paise, fee_paise: railDef.fee_paise, rail })
-  appendAudit(caller, 'charge_locked', chargeId, { lock_id: lockId, mandate_id })
+  appendAudit(caller, 'charge_locked', chargeId, {
+    lock_id: lockId,
+    mandate_id,
+    emandate_id: emandateCheck.emandate?.id ?? null,
+    sequence_num: emandateCheck.sequence_num,
+    attempt_count: emandateCheck.attempt_count,
+  })
 
   if (!hold) finalizeLock(lockId, 'release', 'automatic settlement via ' + rail)
   return { ...chargeDetail(chargeId), replayed: false }
@@ -624,6 +886,7 @@ export function revokeMandate(mandateId: string, input: any) {
   const affected = [mandateId, ...children]
   for (const target of affected) {
     run("UPDATE mandates SET state = 'REVOKED' WHERE id = ?", target)
+    run("UPDATE upi_emandates SET state = 'REVOKED', updated_at = ? WHERE mandate_id = ?", Date.now(), target)
     for (const lock of many<{ id: string }>("SELECT id FROM escrow_locks WHERE mandate_id = ? AND state = 'ACTIVE'", target)) {
       finalizeLock(lock.id, 'cancel', 'mandate revoked by payer')
     }
@@ -661,6 +924,11 @@ export function overview() {
     settled_paise: count("SELECT COALESCE(SUM(amount_paise),0) AS n FROM settlements WHERE state = 'SETTLED'"),
     platform_fee_paise: count(`SELECT COALESCE(SUM(s.fee_paise),0) AS n
       FROM settlements s JOIN charges c ON c.id = s.charge_id WHERE c.rail = 'upi'`),
+    active_emandates: count("SELECT COUNT(*) AS n FROM upi_emandates WHERE state = 'ACTIVE'"),
+    open_disputes: count("SELECT COUNT(*) AS n FROM disputes WHERE state = 'OPEN'"),
+    reconciliation_reports: count('SELECT COUNT(*) AS n FROM reconciliation_reports'),
+    privacy_consents: count("SELECT COUNT(*) AS n FROM privacy_consents WHERE state = 'ACTIVE'"),
+    kill_switch: killSwitchOn() ? 'ON' : 'OFF',
     sandbox_notice: 'No real money moves. All rail references are prefixed SANDBOX-.',
   }
 }
@@ -690,6 +958,10 @@ export function exportCsv(type: string): { filename: string; content: string } {
     charges: 'SELECT id, mandate_id, amount_paise, fee_paise, payee, rail, state, reason, created_at FROM charges ORDER BY created_at',
     receipts: 'SELECT id, settlement_id, payer_id, payee, amount_paise, fee_paise, rail, created_at FROM receipts ORDER BY created_at',
     audit: 'SELECT seq, ts, actor, action, target, hash FROM audit_events ORDER BY seq',
+    emandates: 'SELECT id, mandate_id, partner_ref, state, amount_cap_paise, valid_until, frequency, sequence_num, attempt_count, created_at FROM upi_emandates ORDER BY created_at',
+    disputes: 'SELECT id, settlement_id, opened_by, reason, evidence_hash, state, decision, created_at FROM disputes ORDER BY created_at',
+    reconciliation: 'SELECT id, period, expected_count, actual_count, report_hash, created_at FROM reconciliation_reports ORDER BY created_at',
+    privacy: 'SELECT id, principal_id, notice_id, purposes_json, state, consented_at, withdrawn_at FROM privacy_consents ORDER BY consented_at',
   }
   const sql = allowed[type]
   if (!sql) throw new AppError('unsupported export type', 404)

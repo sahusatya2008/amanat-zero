@@ -48,6 +48,26 @@ Base URL: `http://127.0.0.1:8811` (configurable with `AMANAT_PORT`).
 | `GET` | `/api/disclosures` | Disclosure list |
 | `GET` | `/api/disclosures/:id/verify` | Verify signature, Merkle paths, receipt binding |
 | `GET` | `/api/consent-events?limit=` | Hash-chained consent ledger |
+| `POST` | `/api/emandates` | Create payer-signed UPI eMandate request |
+| `GET` | `/api/emandates` | List eMandates |
+| `GET` | `/api/emandates/:id` | eMandate detail with parsed scope |
+| `POST` | `/api/emandates/:id/state` | Payer-signed ACTIVE/PAUSED/REVOKED/EXPIRED transition |
+| `POST` | `/api/webhooks/partner` | Signed, deduplicated partner webhook |
+| `POST` | `/api/disputes` | Open signed dispute against a settlement |
+| `GET` | `/api/disputes` | List disputes |
+| `GET` | `/api/disputes/:id` | Dispute detail |
+| `POST` | `/api/disputes/:id/decide` | Arbiter-signed REFUND/RELEASE/REJECT |
+| `POST` | `/api/reconciliation` | `{period, partner_lines}` → signed report |
+| `GET` | `/api/reconciliation` | List reconciliation reports |
+| `GET` | `/api/reconciliation/:id` | Report with classified breaks |
+| `GET` | `/api/reconciliation/:id/verify` | Verify report hash and platform signature |
+| `POST` | `/api/privacy/notices` | Publish versioned DPDP notice |
+| `GET` | `/api/privacy/notices` | List notices |
+| `POST` | `/api/privacy/consents` | Record payer-signed consent |
+| `POST` | `/api/privacy/consents/:id/withdraw` | Signed withdrawal; suspends mandates and eMandates |
+| `POST` | `/api/privacy/rights` | Signed ACCESS/CORRECTION/ERASURE/NOMINATION/GRIEVANCE request |
+| `GET` | `/api/privacy/rights` | List rights requests |
+| `POST` | `/api/privacy/rights/:id/close` | Admin dual-control closure |
 | `GET` | `/api/admin/overview` | Counters and totals |
 | `GET` | `/api/admin/mandates` | Admin mandate list |
 | `GET` | `/api/admin/charges` | Admin charge list |
@@ -58,7 +78,13 @@ Base URL: `http://127.0.0.1:8811` (configurable with `AMANAT_PORT`).
 | `GET` | `/api/admin/consent-ledger` | Full consent chain |
 | `GET` | `/api/admin/audit` | Full audit chain |
 | `GET` | `/api/admin/chains` | Verify both hash chains |
-| `GET` | `/api/admin/export/:type` | CSV: `mandates`, `charges`, `receipts`, `audit` |
+| `GET` | `/api/admin/emandates` | Admin eMandate list |
+| `GET` | `/api/admin/disputes` | Admin dispute list |
+| `GET` | `/api/admin/reconciliation` | Admin reconciliation list |
+| `GET` | `/api/admin/privacy` | DPDP counters |
+| `GET` | `/api/admin/security` | Kill-switch state and peak-hour policy |
+| `POST` | `/api/admin/kill-switch` | `{on: boolean, actor}` |
+| `GET` | `/api/admin/export/:type` | CSV: `mandates`, `charges`, `receipts`, `emandates`, `disputes`, `reconciliation`, `privacy`, `audit` |
 | `POST` | `/api/admin/override` | Records dual-control approvals; moves no funds |
 
 ## Signed payload fields
@@ -79,6 +105,29 @@ invoice_hash, nonce, idempotency_key`. Signed by the payer for a root mandate or
 by the agent for a child mandate.
 
 **Revocation** (`AMANAT-REVOKE-v1`): `mandate_id, nonce, created_at, revoked_by`.
+
+**Charge extras** (`AMANAT-CHARGE-v1`): optional `sequence_num` and
+`user_initiated` are signed when present. `hold` is transport-only and never
+signed. Without an eMandate, charges proceed as before.
+
+**eMandate create** (`AMANAT-EMANDATE-v1`): `action: 'CREATE', mandate_id,
+amount_cap_paise, valid_until, frequency, nonce, created_at`. Server derives the
+payee scope from the parent mandate and issues a `SANDBOX-EMANDATE-` reference.
+
+**eMandate state** (`AMANAT-EMANDATE-v1`): `action: 'STATE', emandate_id, state,
+nonce, created_at, actor`. `ACTIVE` means simulated UPI-app AFA has completed.
+
+**Partner webhook** (`AMANAT-WEBHOOK-v1`): `id = hashId(domain,
+{event_type, payload, signer, received_at})`; signature covers
+`{id, event_type, payload, signer, received_at}`. Event id is deduplicated.
+
+**Dispute** (`AMANAT-DISPUTE-v1`): open `{settlement_id, opened_by, reason,
+nonce, created_at}`; decide `{dispute_id, decision, decided_by, reason, nonce,
+created_at}`. Decider must be a registered attestor with `trust_domain: 'arbiter'`.
+
+**Privacy** (`AMANAT-PRIVACY-v1`): consent `{principal_id, notice_id, purposes,
+nonce, created_at}`; withdrawal `{consent_id, principal_id, nonce, created_at}`;
+rights `{principal_id, request_type, details, nonce, created_at}`.
 
 ## Condition types
 

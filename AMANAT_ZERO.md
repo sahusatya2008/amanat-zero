@@ -95,9 +95,13 @@ Speed comes from not adding friction, not from claiming to beat the UPI rail.
 - Signed mandates, revocation, child mandates
 - Signed attestations and seven condition types
 - Simulated escrow lock/release and rail adapters for UPI, cards, netbanking, wallets
+- UPI Autopay eMandate lifecycle with retry and peak-hour rules
+- Signed partner webhooks, disputes/arbitration and signed reconciliation reports
+- DPDP notices, signed consent, withdrawal and rights workflows
+- Emergency kill switch for every rail
 - Receipts with Merkle-commitment selective disclosure
 - Hash-chained consent and audit ledgers
-- Browser WebCrypto workbench, operator console and end-to-end tests
+- Browser WebCrypto workbench, operator console and 12 passing end-to-end tests
 
 ### Later (after partners, legal review and approvals)
 - Real UPI/Autopay adapter via bank/PSP

@@ -40,6 +40,7 @@
     <button class="primary" id="refresh">Refresh all</button>
     <button id="demo">Run full demo journey</button>
     <button id="chains">Verify hash chains</button>
+    <button id="killSwitch">Toggle kill switch</button>
     <span id="status" class="sub"></span>
   </div>
   <div class="bar" id="exports">
@@ -47,6 +48,10 @@
     <a href="/api/admin/export/mandates">mandates.csv</a>
     <a href="/api/admin/export/charges">charges.csv</a>
     <a href="/api/admin/export/receipts">receipts.csv</a>
+    <a href="/api/admin/export/emandates">emandates.csv</a>
+    <a href="/api/admin/export/disputes">disputes.csv</a>
+    <a href="/api/admin/export/reconciliation">reconciliation.csv</a>
+    <a href="/api/admin/export/privacy">consents.csv</a>
     <a href="/api/admin/export/audit">audit.csv</a>
   </div>
 
@@ -60,6 +65,7 @@
           <option value="agent">agent</option>
           <option value="payee">payee</option>
           <option value="attestor">attestor</option>
+          <option value="arbiter">arbiter (dispute decision)</option>
         </select>
         <button id="genkey">Generate &amp; register</button>
       </div>
@@ -133,6 +139,71 @@
       <button id="createDisclosure">Create &amp; verify disclosure</button>
     </div>
 
+    <div class="panel">
+      <h3>6. UPI Autopay eMandate</h3>
+      <div class="field"><label>Mandate id</label><input id="eMandate" placeholder="paste Amanat mandate id" /></div>
+      <div class="row">
+        <input id="eCap" type="number" min="1" value="200000" placeholder="cap in paise" />
+        <input id="eFreq" value="AS_PER_MANDATE" placeholder="frequency" />
+        <input id="eHours" type="number" min="1" value="24" placeholder="valid hours" />
+      </div>
+      <div class="field"><label>Payer key</label><select id="ePayer"></select></div>
+      <button id="createEmandate">Create signed eMandate</button>
+      <div class="row">
+        <input id="eId" placeholder="eMandate id" />
+        <select id="eState"><option value="ACTIVE">activate</option><option value="PAUSED">pause</option><option value="REVOKED">revoke</option></select>
+        <button id="changeEmandateState">Sign state change</button>
+      </div>
+      <div class="hint">Amanat cap ≤ parent cap; expiry ≤ parent expiry. Peak hours defer non-user-initiated debits.</div>
+    </div>
+
+    <div class="panel">
+      <h3>7. Dispute &amp; arbitration</h3>
+      <div class="field"><label>Settlement id</label><input id="disSettlement" placeholder="paste settlement id" /></div>
+      <div class="field"><label>Reason</label><input id="disReason" value="service not delivered" /></div>
+      <div class="row">
+        <select id="disOpener"></select>
+        <button id="openDispute">Open signed dispute</button>
+      </div>
+      <div class="row">
+        <input id="disId" placeholder="dispute id" />
+        <select id="disDecision"><option value="REFUND">refund</option><option value="RELEASE">release</option><option value="REJECT">reject</option></select>
+        <select id="disArbiter"></select>
+        <button id="decideDispute">Sign decision</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>8. DPDP readiness</h3>
+      <div class="field"><label>Notice text</label><textarea id="privNoticeText">Amanat sandbox uses signed mandate data to demonstrate conditional payments.</textarea></div>
+      <div class="row">
+        <input id="privPurposes" value="mandate_execution,receipt_verification" placeholder="purposes" />
+        <input id="privRetention" type="number" min="1" value="365" placeholder="retention days" />
+        <button id="createNotice">Publish notice</button>
+      </div>
+      <div class="row">
+        <select id="privNotice"></select>
+        <select id="privPrincipal"></select>
+        <button id="recordConsent">Sign consent</button>
+      </div>
+      <div class="row">
+        <input id="privConsentId" placeholder="consent id to withdraw" />
+        <button id="withdrawConsent">Sign withdrawal</button>
+      </div>
+      <div class="row">
+        <select id="privRightType"><option value="ACCESS">access</option><option value="CORRECTION">correction</option><option value="ERASURE">erasure</option><option value="NOMINATION">nomination</option><option value="GRIEVANCE">grievance</option></select>
+        <button id="openRights">Open rights request</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>9. Reconciliation</h3>
+      <div class="field"><label>Period</label><input id="recPeriod" placeholder="YYYY-MM-DD or test id" /></div>
+      <div class="field"><label>Partner lines JSON</label><textarea id="recLines">[]</textarea></div>
+      <button id="runRecon">Sign reconciliation report</button>
+      <div class="hint">Expected rows come from Amanat's signed settlements. Breaks are surfaced, never auto-written-off.</div>
+    </div>
+
     <div class="panel"><h2>Result</h2><pre id="workResult">Use the workbench above.</pre></div>
   </div>
 
@@ -147,6 +218,11 @@
     <div class="panel"><h2>Disclosures</h2><pre id="disclosures">—</pre></div>
     <div class="panel"><h2>Consent ledger (latest)</h2><pre id="consent">—</pre></div>
     <div class="panel"><h2>Audit log (latest)</h2><pre id="audit">—</pre></div>
+    <div class="panel"><h2>UPI eMandates</h2><pre id="emandates">—</pre></div>
+    <div class="panel"><h2>Disputes</h2><pre id="disputes">—</pre></div>
+    <div class="panel"><h2>Reconciliation</h2><pre id="reconciliation">—</pre></div>
+    <div class="panel"><h2>DPDP readiness</h2><pre id="privacy">—</pre></div>
+    <div class="panel"><h2>Security controls</h2><pre id="security">—</pre></div>
   </div>
 
 <script>
@@ -157,9 +233,10 @@ const work = (value) => $('workResult').textContent = typeof value === 'string' 
 const enc = new TextEncoder()
 const DOMAIN = {
   mandate: 'AMANAT-MANDATE-v1', attestation: 'AMANAT-ATTEST-v1', revocation: 'AMANAT-REVOKE-v1',
-  receipt: 'AMANAT-RECEIPT-v1', disclosure: 'AMANAT-DISCLOSURE-v1', charge: 'AMANAT-CHARGE-v1'
+  receipt: 'AMANAT-RECEIPT-v1', disclosure: 'AMANAT-DISCLOSURE-v1', charge: 'AMANAT-CHARGE-v1',
+  emandate: 'AMANAT-EMANDATE-v1', dispute: 'AMANAT-DISPUTE-v1', privacy: 'AMANAT-PRIVACY-v1'
 }
-const wallet = { payer: null, agent: null, payee: null, attestor: null }
+const wallet = { payer: null, agent: null, payee: null, attestor: null, arbiter: null }
 
 function canonical(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
@@ -203,10 +280,13 @@ const short = (value, n = 14) => value ? String(value).slice(0, n) + '…' : '�
 async function refresh() {
   status('refreshing…')
   try {
-    const [overview, rails, mandates, charges, locks, receipts, disclosures, consent, audit] = await Promise.all([
+    const [overview, rails, mandates, charges, locks, receipts, disclosures, consent, audit,
+      emandates, disputes, reconciliation, privacy, security, notices] = await Promise.all([
       api('/api/admin/overview'), api('/api/rails'), api('/api/admin/mandates'),
       api('/api/admin/charges'), api('/api/admin/locks'), api('/api/admin/receipts'),
       api('/api/admin/disclosures'), api('/api/admin/consent-ledger?limit=15'), api('/api/admin/audit?limit=15'),
+      api('/api/admin/emandates'), api('/api/admin/disputes'), api('/api/admin/reconciliation'),
+      api('/api/admin/privacy'), api('/api/admin/security'), api('/api/privacy/notices'),
     ])
     show('overview', Object.entries(overview).map(([k, v]) => `${k}: ${v}`).join('\n'))
     show('rails', rails.map(r => `${r.id.padEnd(11)} fee=${String(r.fee_paise).padStart(4)}p zero_fee=${r.zero_fee} real=${r.real}`).join('\n'))
@@ -217,6 +297,19 @@ async function refresh() {
     show('disclosures', disclosures.map(d => `${short(d.id,18)} receipt=${short(d.receipt_id,14)} holder=${d.holder}`).join('\n') || 'none')
     show('consent', consent.map(e => `#${e.seq} ${e.action} → ${short(e.target,16)} @ ${new Date(e.ts).toLocaleTimeString()}`).join('\n') || 'none')
     show('audit', audit.map(e => `#${e.seq} ${e.action} → ${short(e.target,16)} @ ${new Date(e.ts).toLocaleTimeString()}`).join('\n') || 'none')
+    show('emandates', emandates.map(e => `${short(e.id,18)} ${e.state.padEnd(10)} cap=${String(e.amount_cap_paise/100).padStart(7)}₹ seq=${e.sequence_num} attempts=${e.attempt_count}`).join('\n') || 'none')
+    show('disputes', disputes.map(d => `${short(d.id,18)} ${d.state.padEnd(8)} ${d.decision || '—'} ${short(d.settlement_id,14)}`).join('\n') || 'none')
+    show('reconciliation', reconciliation.map(r => `${short(r.id,18)} ${r.period} expected=${r.expected_count} actual=${r.actual_count}`).join('\n') || 'none')
+    show('privacy', Object.entries(privacy).map(([k, v]) => `${k}: ${v}`).join('\n'))
+    show('security', `kill_switch: ${security.kill_switch}\npeak hours: ${security.peak_hour_policy.blocked_windows.join(', ')}`)
+    const noticeSelect = $('privNotice')
+    const keepNotice = noticeSelect.value
+    noticeSelect.innerHTML = ''
+    for (const notice of notices) {
+      const option = document.createElement('option'); option.value = notice.id
+      option.textContent = `v${notice.version} ${short(notice.text, 32)}`; noticeSelect.appendChild(option)
+    }
+    if (notices.some(n => n.id === keepNotice)) noticeSelect.value = keepNotice
     status('ready')
   } catch (error) { status('error: ' + error.message) }
 }
@@ -227,6 +320,10 @@ function refreshWalletSelects() {
     ['mAgent', ['agent']],
     ['aAttestor', ['attestor']],
     ['cCaller', ['payer', 'agent']],
+    ['ePayer', ['payer']],
+    ['disOpener', ['payer', 'payee']],
+    ['disArbiter', ['arbiter']],
+    ['privPrincipal', ['payer']],
   ]
   for (const [selectId, roles] of specs) {
     const select = $(selectId)
@@ -273,7 +370,8 @@ $('genkey').onclick = async () => {
     const id = `${role}_${crypto.randomUUID().slice(0, 8)}`
     await api('/api/principals', {
       method: 'POST',
-      body: JSON.stringify({ id, type: role, public_key: pub, ...(role === 'attestor' ? { trust_domain: 'browser' } : {}) }),
+      body: JSON.stringify({ id, type: role === 'arbiter' ? 'attestor' : role, public_key: pub,
+        ...(role === 'attestor' ? { trust_domain: 'browser' } : role === 'arbiter' ? { trust_domain: 'arbiter' } : {}) }),
     })
     wallet[role] = { id, pub, priv }
     $('principalId').value = id
@@ -361,6 +459,130 @@ $('createDisclosure').onclick = async () => {
     })
     const verified = await api(`/api/disclosures/${created.id}/verify`)
     work({ created, verified }); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('killSwitch').onclick = async () => {
+  try {
+    const current = await api('/api/admin/security')
+    const on = current.kill_switch !== 'ON'
+    const result = await api('/api/admin/kill-switch', { method: 'POST', body: JSON.stringify({ on, actor: 'console' }) })
+    work(result); status(`kill switch ${result.kill_switch}`); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('createEmandate').onclick = async () => {
+  try {
+    const role = $('ePayer').value, key = wallet[role]
+    if (!key) throw new Error('generate a payer key first')
+    const fields = {
+      action: 'CREATE', mandate_id: $('eMandate').value,
+      amount_cap_paise: Math.round(Number($('eCap').value)),
+      valid_until: Date.now() + Number($('eHours').value) * 3600_000,
+      frequency: $('eFreq').value, nonce: crypto.randomUUID(), created_at: Date.now(),
+    }
+    const signed = { ...fields, id: await hashId(DOMAIN.emandate, fields), sig: await sign(DOMAIN.emandate, fields, key.priv) }
+    const result = await api('/api/emandates', { method: 'POST', body: JSON.stringify(signed) })
+    $('eId').value = result.id
+    work(result); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('changeEmandateState').onclick = async () => {
+  try {
+    const role = $('ePayer').value, key = wallet[role]
+    if (!key) throw new Error('generate a payer key first')
+    const id = $('eId').value
+    const fields = { action: 'STATE', emandate_id: id, state: $('eState').value, nonce: crypto.randomUUID(), created_at: Date.now(), actor: key.id }
+    const result = await api(`/api/emandates/${id}/state`, {
+      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.emandate, fields, key.priv) }),
+    })
+    work(result); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('openDispute').onclick = async () => {
+  try {
+    const role = $('disOpener').value, key = wallet[role]
+    if (!key) throw new Error('generate a payer or payee key first')
+    const fields = { settlement_id: $('disSettlement').value, opened_by: key.id, reason: $('disReason').value, nonce: crypto.randomUUID(), created_at: Date.now() }
+    const result = await api('/api/disputes', {
+      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.dispute, fields, key.priv) }),
+    })
+    $('disId').value = result.id
+    work(result); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('decideDispute').onclick = async () => {
+  try {
+    const role = $('disArbiter').value, key = wallet[role]
+    if (!key) throw new Error('generate an arbiter key first')
+    const id = $('disId').value
+    const fields = { dispute_id: id, decision: $('disDecision').value, decided_by: key.id, reason: $('disReason').value, nonce: crypto.randomUUID(), created_at: Date.now() }
+    const result = await api(`/api/disputes/${id}/decide`, {
+      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.dispute, fields, key.priv) }),
+    })
+    work(result); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('createNotice').onclick = async () => {
+  try {
+    const result = await api('/api/privacy/notices', {
+      method: 'POST',
+      body: JSON.stringify({ text: $('privNoticeText').value, purposes: commaList($('privPurposes').value), retention_days: Math.round(Number($('privRetention').value)), actor: 'console' }),
+    })
+    work(result); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('recordConsent').onclick = async () => {
+  try {
+    const role = $('privPrincipal').value, key = wallet[role]
+    if (!key) throw new Error('generate a payer key first')
+    const fields = { principal_id: key.id, notice_id: $('privNotice').value, purposes: commaList($('privPurposes').value), nonce: crypto.randomUUID(), created_at: Date.now() }
+    const result = await api('/api/privacy/consents', {
+      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.privacy, fields, key.priv) }),
+    })
+    $('privConsentId').value = result.id
+    work(result); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('withdrawConsent').onclick = async () => {
+  try {
+    const role = $('privPrincipal').value, key = wallet[role]
+    if (!key) throw new Error('generate a payer key first')
+    const id = $('privConsentId').value
+    const fields = { consent_id: id, principal_id: key.id, nonce: crypto.randomUUID(), created_at: Date.now() }
+    const result = await api(`/api/privacy/consents/${id}/withdraw`, {
+      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.privacy, fields, key.priv) }),
+    })
+    work(result); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('openRights').onclick = async () => {
+  try {
+    const role = $('privPrincipal').value, key = wallet[role]
+    if (!key) throw new Error('generate a payer key first')
+    const fields = { principal_id: key.id, request_type: $('privRightType').value, details: { source: 'console' }, nonce: crypto.randomUUID(), created_at: Date.now() }
+    const result = await api('/api/privacy/rights', {
+      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.privacy, fields, key.priv) }),
+    })
+    work(result); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('runRecon').onclick = async () => {
+  try {
+    const period = $('recPeriod').value || 'console-' + Date.now()
+    const result = await api('/api/reconciliation', {
+      method: 'POST', body: JSON.stringify({ period, partner_lines: parseJson($('recLines').value, []) }),
+    })
+    const verified = await api(`/api/reconciliation/${result.id}/verify`)
+    work({ result, verified }); await refresh()
   } catch (error) { status('error: ' + error.message); work(error.message) }
 }
 

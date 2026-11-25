@@ -5,6 +5,27 @@ import * as core from './core.ts'
 import { one } from './db.ts'
 import { runDemo } from './demo.ts'
 import { createDisclosure, listDisclosures, verifyDisclosure } from './disclosure.ts'
+import {
+  decideDispute,
+  getDispute,
+  getReconciliation,
+  listDisputes,
+  listReconciliations,
+  openDispute,
+  runReconciliation,
+  verifyReconciliation,
+} from './assurance.ts'
+import {
+  closeRightsRequest,
+  createPrivacyNotice,
+  getPrivacyConsent,
+  listPrivacyNotices,
+  listRightsRequests,
+  openRightsRequest,
+  privacyOverview,
+  recordPrivacyConsent,
+  withdrawPrivacyConsent,
+} from './privacy.ts'
 
 const PORT = Number(process.env.AMANAT_PORT || 8811)
 const HOST = process.env.AMANAT_HOST || '127.0.0.1'
@@ -161,6 +182,51 @@ export function createServer() {
         return json(res, 200, core.consentEvents(Number(url.searchParams.get('limit') || 200)))
       }
 
+      // UPI Autopay / eMandate
+      if (method === 'POST' && p === '/api/emandates') return json(res, 201, core.createEmandate(body))
+      if (method === 'GET' && p === '/api/emandates') return json(res, 200, core.listEmandates())
+      if (method === 'GET' && (params = match(p, /^\/api\/emandates\/([^/]+)$/))) {
+        return json(res, 200, core.getEmandate(params[0]))
+      }
+      if (method === 'POST' && (params = match(p, /^\/api\/emandates\/([^/]+)\/state$/))) {
+        return json(res, 200, core.setEmandateState(params[0], body))
+      }
+
+      // Signed partner webhooks
+      if (method === 'POST' && p === '/api/webhooks/partner') {
+        return json(res, 200, core.processPartnerWebhook(body))
+      }
+
+      // Disputes and arbitration
+      if (method === 'POST' && p === '/api/disputes') return json(res, 201, openDispute(body))
+      if (method === 'GET' && p === '/api/disputes') return json(res, 200, listDisputes())
+      if (method === 'GET' && (params = match(p, /^\/api\/disputes\/([^/]+)$/))) {
+        return json(res, 200, getDispute(params[0]))
+      }
+      if (method === 'POST' && (params = match(p, /^\/api\/disputes\/([^/]+)\/decide$/))) {
+        return json(res, 200, decideDispute({ ...body, dispute_id: params[0] }))
+      }
+
+      // Reconciliation
+      if (method === 'POST' && p === '/api/reconciliation') return json(res, 201, runReconciliation(body))
+      if (method === 'GET' && p === '/api/reconciliation') return json(res, 200, listReconciliations())
+      if (method === 'GET' && (params = match(p, /^\/api\/reconciliation\/([^/]+)\/verify$/))) {
+        return json(res, 200, verifyReconciliation(params[0]))
+      }
+      if (method === 'GET' && (params = match(p, /^\/api\/reconciliation\/([^/]+)$/))) {
+        return json(res, 200, getReconciliation(params[0]))
+      }
+
+      // DPDP readiness
+      if (method === 'POST' && p === '/api/privacy/notices') return json(res, 201, createPrivacyNotice(body))
+      if (method === 'GET' && p === '/api/privacy/notices') return json(res, 200, listPrivacyNotices())
+      if (method === 'POST' && p === '/api/privacy/consents') return json(res, 201, recordPrivacyConsent(body))
+      if (method === 'POST' && (params = match(p, /^\/api\/privacy\/consents\/([^/]+)\/withdraw$/))) {
+        return json(res, 200, withdrawPrivacyConsent({ ...body, consent_id: params[0] }))
+      }
+      if (method === 'POST' && p === '/api/privacy/rights') return json(res, 201, openRightsRequest(body))
+      if (method === 'GET' && p === '/api/privacy/rights') return json(res, 200, listRightsRequests())
+
       if (p.startsWith('/api/admin/')) {
         requireAdmin(req, url)
         if (method === 'GET' && p === '/api/admin/overview') return json(res, 200, core.overview())
@@ -173,6 +239,20 @@ export function createServer() {
         if (method === 'GET' && p === '/api/admin/consent-ledger') return json(res, 200, core.consentEvents(Number(url.searchParams.get('limit') || 200)))
         if (method === 'GET' && p === '/api/admin/audit') return json(res, 200, core.auditEvents(Number(url.searchParams.get('limit') || 200)))
         if (method === 'GET' && p === '/api/admin/chains') return json(res, 200, core.verifyChains())
+        if (method === 'GET' && p === '/api/admin/emandates') return json(res, 200, core.listEmandates())
+        if (method === 'GET' && p === '/api/admin/disputes') return json(res, 200, listDisputes())
+        if (method === 'GET' && p === '/api/admin/reconciliation') return json(res, 200, listReconciliations())
+        if (method === 'GET' && p === '/api/admin/privacy') return json(res, 200, privacyOverview())
+        if (method === 'GET' && p === '/api/admin/privacy/rights') return json(res, 200, listRightsRequests())
+        if (method === 'GET' && p === '/api/admin/security') {
+          return json(res, 200, { kill_switch: core.killSwitchOn() ? 'ON' : 'OFF', peak_hour_policy: core.peakHourPolicy() })
+        }
+        if (method === 'POST' && p === '/api/admin/kill-switch') {
+          return json(res, 200, core.setKillSwitch(body.on === true || body.on === 'ON', body.actor || 'operator'))
+        }
+        if (method === 'POST' && (params = match(p, /^\/api\/privacy\/rights\/([^/]+)\/close$/))) {
+          return json(res, 200, closeRightsRequest(params[0], body))
+        }
         if (method === 'GET' && (params = match(p, /^\/api\/admin\/export\/([^/]+)$/))) {
           const csv = core.exportCsv(params[0])
           return text(res, 200, csv.content, 'text/csv; charset=utf-8', csv.filename)

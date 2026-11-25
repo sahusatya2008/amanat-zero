@@ -154,6 +154,85 @@ db.exec(`
     prev_hash TEXT NOT NULL,
     hash TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS upi_emandates (
+    id TEXT PRIMARY KEY,
+    mandate_id TEXT NOT NULL,
+    partner_ref TEXT NOT NULL UNIQUE,
+    state TEXT NOT NULL,
+    amount_cap_paise INTEGER NOT NULL,
+    valid_until INTEGER NOT NULL,
+    frequency TEXT NOT NULL,
+    payee_scope_json TEXT NOT NULL,
+    sequence_num INTEGER NOT NULL DEFAULT 1,
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    peak_hour_policy TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS webhook_events (
+    id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    signer TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    decision TEXT,
+    received_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS disputes (
+    id TEXT PRIMARY KEY,
+    settlement_id TEXT NOT NULL,
+    opened_by TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    evidence_hash TEXT NOT NULL,
+    state TEXT NOT NULL,
+    decision TEXT,
+    decided_by TEXT,
+    created_at INTEGER NOT NULL,
+    decided_at INTEGER
+  );
+
+  CREATE TABLE IF NOT EXISTS reconciliation_reports (
+    id TEXT PRIMARY KEY,
+    period TEXT NOT NULL UNIQUE,
+    expected_count INTEGER NOT NULL,
+    actual_count INTEGER NOT NULL,
+    breaks_json TEXT NOT NULL,
+    report_hash TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS privacy_notices (
+    id TEXT PRIMARY KEY,
+    version INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    purposes_json TEXT NOT NULL,
+    retention_days INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS privacy_consents (
+    id TEXT PRIMARY KEY,
+    principal_id TEXT NOT NULL,
+    notice_id TEXT NOT NULL,
+    purposes_json TEXT NOT NULL,
+    state TEXT NOT NULL,
+    consented_at INTEGER NOT NULL,
+    withdrawn_at INTEGER
+  );
+
+  CREATE TABLE IF NOT EXISTS rights_requests (
+    id TEXT PRIMARY KEY,
+    principal_id TEXT NOT NULL,
+    request_type TEXT NOT NULL,
+    details_json TEXT NOT NULL,
+    state TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    closed_at INTEGER
+  );
 `)
 
 export function one<T = any>(sql: string, ...params: any[]): T | null {

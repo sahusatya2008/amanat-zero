@@ -2,7 +2,8 @@
 
 > **Copyright © 2026 Satya Narayan Sahu. All rights reserved. No license granted.**
 >
-> Status: **specification only. No application code exists yet.**
+> Status: **specification; implemented as a complete sandbox/reference system.**
+> See [`SYSTEM_STATUS.md`](SYSTEM_STATUS.md). No real money.
 
 ---
 

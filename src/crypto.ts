@@ -14,6 +14,11 @@ export const DOMAIN = {
   receipt: 'AMANAT-RECEIPT-v1',
   disclosure: 'AMANAT-DISCLOSURE-v1',
   charge: 'AMANAT-CHARGE-v1',
+  emandate: 'AMANAT-EMANDATE-v1',
+  webhook: 'AMANAT-WEBHOOK-v1',
+  dispute: 'AMANAT-DISPUTE-v1',
+  reconciliation: 'AMANAT-RECON-v1',
+  privacy: 'AMANAT-PRIVACY-v1',
 } as const
 
 /** Stable JSON: object keys sorted recursively, arrays left in order. */

@@ -15,18 +15,24 @@ This folder is a **completely separate** project workspace. It is a sibling of
   own private Git repository.
 - Nothing in this folder is deployed until separately and explicitly authorised.
 
-## Status: spec complete + sandbox implemented
+## Status: complete sandbox/reference implementation
 
-The complete written specification exists, and a **working sandbox
-implementation** now exists in `src/`, `tests/` and `public/`. It is still
-deliberately:
+The written specification and a **complete working sandbox/reference system**
+now exist in `src/`, `tests/` and `public/`: mandates, child mandates,
+attestations, escrow, receipts, selective disclosure, UPI Autopay eMandates,
+signed partner webhooks, disputes/arbitration, signed reconciliation, DPDP
+consent/rights flows, hash-chained audits, an operator console and an emergency
+kill switch. `npm test` passes **12/12**.
+
+It is still deliberately:
 
 - **sandbox-only — no real money, no real UPI, no bank connection**,
 - **a private GitHub repository (`origin`), not a deployment**,
 - **no Docker container, hosted address or production keys**,
 - **no real-money, PSP or regulatory integration**.
 
-See [`RUNBOOK.md`](RUNBOOK.md) to run it. Real money moves only after legal
+See [`SYSTEM_STATUS.md`](SYSTEM_STATUS.md) for the exact completeness boundary
+and [`RUNBOOK.md`](RUNBOOK.md) to run it. Real money moves only after legal
 review, regulated partners and required approvals.
 
 ## Specification index
@@ -40,6 +46,7 @@ review, regulated partners and required approvals.
 | [`LEGAL_AND_COMPLIANCE.md`](LEGAL_AND_COMPLIANCE.md) | Indian regulatory map, hard boundaries, DPDP-by-design, contracts, path to real-money operation |
 | [`GO_TO_MARKET.md`](GO_TO_MARKET.md) | Positioning, priority segments, partners, commercial options, moat, risks, 90-day plan |
 | [`PARTNER_AND_REGULATORY_PLAN.md`](PARTNER_AND_REGULATORY_PLAN.md) | Bank/PA diligence, UPI Autopay design, escrow/reconciliation, DPDP, audit gates, RBI/IoRS application outline |
+| [`SYSTEM_STATUS.md`](SYSTEM_STATUS.md) | What is complete now, what is simulated, and what remains externally gated |
 | [`RUNBOOK.md`](RUNBOOK.md) | How to run, test and demo the working sandbox |
 | [`API.md`](API.md) | Endpoints, signed payloads, condition types, selective disclosure |
 

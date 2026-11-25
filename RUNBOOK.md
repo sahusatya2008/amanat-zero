@@ -35,10 +35,13 @@ Environment variables:
 npm test
 ```
 
-Covers (8 tests): canonical JSON + Ed25519 domain separation, the full mandate →
+Covers (12 tests): canonical JSON + Ed25519 domain separation, the full mandate →
 child mandate → attestation → escrow → receipt → revocation journey, condition
-failure, caps/idempotency/zero-fee policy, the HTTP surface, selective
-disclosure, extra condition types, and browser-generated signatures.
+failure, caps/idempotency/zero-platform-fee policy, the HTTP surface, selective
+disclosure, extra condition types, browser-generated signatures, UPI Autopay
+eMandate lifecycle and retry/peak-hour rules, signed partner webhooks, dispute
+arbitration and refunds, signed reconciliation reports, DPDP consent withdrawal
+and kill-switch enforcement.
 
 ## One-click full journey
 
@@ -64,15 +67,22 @@ proves the next charge is declined. It also verifies both hash chains.
 - Seven condition types: invoice hash, delivery, attestation, minimum amount, payee allowlist, time window, geofence
 - Hash-chained consent and audit ledgers with verification
 - Four rail adapters: UPI (0% Amanat platform fee), cards, netbanking, wallets (partner fees shown separately)
-- Browser workbench: WebCrypto key generation and client-side signing
-- Operator console, CSV exports, dual-control override recording
+- UPI Autopay eMandates: narrow-cap derivation, payer-signed activation/pause/revoke, one attempt + three retries per sequence, 10:00–13:00 and 17:00–21:30 IST peak-hour deferral
+- Signed partner webhooks with id binding, signature verification and event deduplication
+- Disputes: signed opening, arbiter-signed REFUND/RELEASE/REJECT decisions, evidence-bundle hash
+- Daily-style reconciliation import, break classification and platform-signed reports
+- DPDP readiness: versioned notices, signed consent, one-action withdrawal that suspends mandates, rights requests and dual-control closure
+- Emergency kill switch that blocks every rail while leaving read/audit surfaces available
+- Browser workbench: WebCrypto key generation and client-side signing across all flows
+- Operator console, CSV exports (including eMandates, disputes, reconciliation and consents), dual-control override recording
 
 ## What does not exist
 
 - Real money, real UPI, real bank settlement
 - Real KYC, real card storage, PPI, lending, crypto, cross-border transfer
-- A Git repository, a container, a public address or any deployment
+- A container, a public address, production keys or any deployment
 - Any change to NADI Pay / SNSX Bank, its port `8000`, DB, repo or hosting
+- Any claim of RBI/NPCI approval or Consent Manager registration
 
 All simulated rail references are prefixed `SANDBOX-` and must never be treated
 as settlement proof. The database lives at `data/amanat.db` (gitignored).
