@@ -132,6 +132,10 @@
     .auth { grid-template-columns:1fr } .auth-left { display:none }
   }
   @media (max-width:620px) { .cols-4 { grid-template-columns:1fr } .main { padding:0 14px 30px } }
+  body.nadi-on [data-partner-web] { display:none !important }
+  .nadi-app-only, .nadi-app-only-block { display:none }
+  body.nadi-on .nadi-app-only { display:inline }
+  body.nadi-on .nadi-app-only-block { display:block }
 </style>
 </head>
 <body>
@@ -142,7 +146,7 @@
     <div class="auth-brand">SNSX <span>Fin System</span> · Amanat Pay</div>
     <div class="auth-copy">
       <h1>Your payments.<br/>Your rules.</h1>
-      <p>Strict, phone-matched connections to SNSX Bank and Nadi Pay partner accounts. A partner account appears only when its registered phone exactly matches your Amanat phone — and it becomes usable only after the partner app accepts your request.</p>
+      <p>Strict, phone-matched connections to SNSX Bank and Nadi Pay accounts. An account appears only when its registered phone exactly matches your Amanat phone — and it becomes usable only after you approve the connection inside the SNSX Bank or Nadi Pay app.</p>
       <div class="auth-points">
         <div><b>No phone guessing</b> — you can only request accounts the system already matches to your number.</div>
         <div><b>Partner approval</b> — accept or reject happens on the SNSX Bank / Nadi Pay side.</div>
@@ -178,10 +182,18 @@
 
       <div class="demo-box">
         <b style="color:var(--gold)">How connection works now</b><br/>
-        1. Register your SNSX Bank / Nadi Pay account in the <a href="/partner" target="_blank">partner app</a> with the same phone.<br/>
-        2. Return here — only accounts matching your Amanat phone are shown.<br/>
-        3. Request one. It stays pending until the partner app accepts or rejects it.<br/>
-        No phone typing, no demo identities, no auto-provisioning.
+        <span data-partner-web>
+          1. Register your SNSX Bank / Nadi Pay account in the <a href="/partner" target="_blank">partner app</a> with the same phone.<br/>
+          2. Return here — only accounts matching your Amanat phone are shown.<br/>
+          3. Request one. It stays pending until the partner app accepts or rejects it.<br/>
+          No phone typing, no demo identities, no auto-provisioning.
+        </span>
+        <span class="nadi-app-only-block">
+          1. Create or open your account in the SNSX Bank or Nadi Pay Android app with the same phone.<br/>
+          2. Return here — Nadi Admin records are listed automatically; Amanat never creates an account.<br/>
+          3. Request one. It stays pending until you accept or reject it in the SNSX Bank or Nadi Pay app.<br/>
+          No phone typing, no demo identities, no auto-provisioning, no web approvals.
+        </span>
       </div>
     </div>
   </div>
@@ -248,6 +260,17 @@ let token = localStorage.getItem(TOKEN_KEY) || ''
 let state = { me: null, dash: null, links: [], payments: [], products: [], customers: [], payouts: [], keys: [], hooks: [], available: [], requests: [] }
 let currentView = 'overview'
 let customerDetail = null
+let nadiIntegration = false
+
+async function detectIntegration() {
+  try {
+    const health = await fetch('/health').then((response) => response.json())
+    nadiIntegration = /Nadi Admin/i.test(String(health.partner_integration || ''))
+  } catch {
+    nadiIntegration = false
+  }
+  document.body.classList.toggle('nadi-on', nadiIntegration)
+}
 
 function toast(message, kind = 'ok') {
   const node = document.createElement('div')
@@ -292,7 +315,9 @@ function connectionSummaryTable() {
   const conns = state.me?.connections || []
   const requests = state.requests || []
   if (!conns.length && !requests.length) {
-    return '<div class="empty">No partner accounts match your phone yet. Register the same phone in the <a href="/partner" target="_blank">partner app</a> first.</div>'
+    return nadiIntegration
+      ? '<div class="empty">No SNSX Bank or Nadi Pay account is recorded by Nadi Admin for your phone yet. Create the account in the matching Android app, then refresh.</div>'
+      : '<div class="empty">No partner accounts match your phone yet. Register the same phone in the <a href="/partner" target="_blank">partner app</a> first.</div>'
   }
   return `<div class="table-wrap"><table>
     <thead><tr><th>Provider</th><th>Partner account</th><th>State</th><th>Request</th><th>Updated</th></tr></thead>
@@ -434,18 +459,19 @@ function viewOverview() {
         <div class="stat"><div class="k">Sandbox wallet</div><div class="v green">${money(state.me.wallet.balance_paise)}</div><div class="d">No real money</div></div>
         <div class="stat"><div class="k">Payments made</div><div class="v">${paid.length}</div><div class="d">Across all merchants</div></div>
         <div class="stat"><div class="k">Accepted connections</div><div class="v">${state.me.connections.length}</div><div class="d">SNSX Bank / Nadi Pay</div></div>
-        <div class="stat"><div class="k">Pending requests</div><div class="v">${pending.length}</div><div class="d">Waiting for partner app</div></div>
+        <div class="stat"><div class="k">Pending requests</div><div class="v">${pending.length}</div><div class="d">Waiting for app approval</div></div>
       </div>
       <div class="card" style="margin-top:14px">
         <h3>Your payments</h3><p class="sub">Receipts are publicly verifiable.</p>
         ${paymentsTable(paid, false)}
       </div>
       <div class="card" style="margin-top:14px">
-        <h3>Connection status</h3><p class="sub">Only partner accounts registered with your exact phone are visible.</p>
+        <h3>Connection status</h3><p class="sub">${nadiIntegration ? 'Only accounts recorded by Nadi Admin for your exact phone are visible.' : 'Only partner accounts registered with your exact phone are visible.'}</p>
         ${connectionSummaryTable()}
         <div class="row" style="margin-top:10px">
           <button class="btn ghost" data-goto="settings">Manage partner connections</button>
-          <a class="btn soft" href="/partner" target="_blank">Open partner app</a>
+          <a class="btn soft" href="/partner" target="_blank" data-partner-web>Open partner app</a>
+          <span class="nadi-app-only" style="align-self:center">Accept or reject requests in the SNSX Bank or Nadi Pay app.</span>
         </div>
       </div>`
   }
@@ -457,7 +483,7 @@ function viewOverview() {
   const checks = [
     ['account_created', 'Account created', null],
     ['identity_requested', 'Request a phone-matched partner account', 'settings'],
-    ['identity_connected', 'Partner app accepted the connection', 'settings'],
+    ['identity_connected', 'Connection accepted in the app', 'settings'],
     ['first_link', 'Create your first payment link', 'links'],
     ['first_payment', 'Receive a sandbox payment', 'transactions'],
     ['api_key', 'Create a test API key', 'developers'],
@@ -478,7 +504,7 @@ function viewOverview() {
         <div class="chart-labels">${labels}</div>
       </div>
       <div class="card">
-        <h3>Onboarding · ${done}/${checks.length}</h3><p class="sub">Connections require partner-app acceptance</p>
+        <h3>Onboarding · ${done}/${checks.length}</h3><p class="sub">Connections require approval in the matching app</p>
         <div class="checklist">
           ${checks.map(([k, label, view]) => `<div class="check ${dash.onboarding[k] ? 'done' : ''}">
             <span class="dot">${dash.onboarding[k] ? '✓' : '•'}</span><span>${label}</span>
@@ -561,7 +587,7 @@ function viewLinks() {
       <label>Photo (optional, max 2 MB)</label><input id="linkPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
       <div class="file-note" id="photoNote">PNG, JPEG, WebP or GIF</div>
       <label>Settlement partner account (accepted only)</label><select id="linkProvider">${connectionOptions()}</select>
-      <div class="file-note">${(state.me.connections || []).length ? 'Payments settle only to this accepted partner account.' : 'No accepted partner account yet. <a href="#" data-goto="settings">Request a matching account</a> and approve it in the partner app.'}</div>
+      <div class="file-note">${(state.me.connections || []).length ? 'Payments settle only to this accepted account.' : 'No accepted account yet. <a href="#" data-goto="settings">Request a matching account</a> and approve it in the ' + (nadiIntegration ? 'SNSX Bank or Nadi Pay app.' : 'partner app.')}</div>
       <label>Valid for (hours)</label><input id="linkHours" type="number" min="1" value="168" />
       <label>Rules</label>
       <label><input type="checkbox" id="condSingle" style="width:auto" /> Single use</label>
@@ -660,14 +686,16 @@ function viewPayouts() {
         : a.state === 'REJECTED'
           ? `<button class="btn sm" data-request="${esc(a.id)}">Request again</button>`
           : a.state === 'PENDING'
-            ? '<span class="pill wait">Waiting for partner app</span>'
+            ? '<span class="pill wait">Waiting for app approval</span>'
             : '<span class="pill bad">Blocked by an existing connection</span>'
       return `<div class="item"><div class="top"><b>${esc(a.provider_label)} · ${esc(a.account_ref_masked)}</b>${statePill(a.state)}</div>
-        <div class="meta">${esc(a.holder_name)} · registered phone ${esc(a.phone_masked)} · ${a.verified ? 'verified partner account' : 'unverified'}</div>
-        <div class="meta">${a.state === 'AVAILABLE' ? 'Visible because its phone exactly matches your Amanat phone.' : a.state === 'PENDING' ? 'The partner app must accept before this can receive payouts.' : a.decision_reason ? esc(a.decision_reason) : 'Not usable as a payout destination.'}</div>
+        <div class="meta">${esc(a.holder_name)} · registered phone ${esc(a.phone_masked)} · ${a.verified ? (nadiIntegration ? 'verified Nadi Admin account' : 'verified partner account') : 'unverified'}</div>
+        <div class="meta">${a.state === 'AVAILABLE' ? 'Visible because its phone exactly matches your Amanat phone.' : a.state === 'PENDING' ? 'Accept it in the ' + (nadiIntegration ? 'SNSX Bank or Nadi Pay app' : 'partner app') + ' before this can receive payouts.' : a.decision_reason ? esc(a.decision_reason) : 'Not usable as a payout destination.'}</div>
         <div class="acts">${action}</div></div>`
     }),
-  ].join('')}</div>` : '<div class="empty">No partner account is registered with your exact Amanat phone yet. Register the same phone in the <a href="/partner" target="_blank">partner app</a> first — then request it here and accept it in the partner app.</div>'
+  ].join('')}</div>` : '<div class="empty">' + (nadiIntegration
+    ? 'No SNSX Bank or Nadi Pay account is recorded by Nadi Admin for your exact Amanat phone yet. Create the account in the matching Android app first — then request it here and accept it in that app.'
+    : 'No partner account is registered with your exact Amanat phone yet. Register the same phone in the <a href="/partner" target="_blank">partner app</a> first — then request it here and accept it in the partner app.') + '</div>'
   return `<div class="grid cols-2">
     <div class="card">
       <h3>Sandbox balance</h3><p class="sub">Payouts go only to an accepted partner connection</p>
@@ -680,10 +708,10 @@ function viewPayouts() {
       <label>Payout amount (₹)</label><input id="payoutAmount" type="number" min="1" step="0.01" value="500.00" />
       <label>Accepted settlement partner account</label><select id="payoutConnection">${conns.map((c) => `<option value="${esc(c.id)}">${esc(c.provider_label || c.provider)} · ${esc(c.account_ref_masked)}</option>`).join('') || '<option value="">No accepted connection</option>'}</select>
       <button class="btn" id="payoutBtn" style="width:100%;justify-content:center;margin-top:12px" ${conns.length ? '' : 'disabled'}>Request sandbox payout</button>
-      <p class="muted" style="font-size:11px">No real bank transfer. Payouts are local ledger entries and appear in the partner app.</p>
+      <p class="muted" style="font-size:11px">No real bank transfer. Payouts are local ledger entries and never move real money.</p>
     </div>
     <div class="card"><h3>Payout history</h3><p class="sub">Sandbox only</p>${rows}</div>
-    <div class="card" style="grid-column:1/-1"><h3>Payout destination status</h3><p class="sub">Only accepted connections can receive payouts. Matching accounts must be requested here and accepted in the partner app first.</p>${statusPanel}</div>
+    <div class="card" style="grid-column:1/-1"><h3>Payout destination status</h3><p class="sub">Only accepted connections can receive payouts. Matching accounts must be requested here and accepted in the ${nadiIntegration ? 'SNSX Bank or Nadi Pay app' : 'partner app'} first.</p>${statusPanel}</div>
   </div>`
 }
 
@@ -735,6 +763,53 @@ function viewDevelopers() {
       <div class="acts"><button class="btn soft sm" data-simulate="${esc(h.id)}">Simulate delivery</button>
         <button class="btn ghost sm" data-deliveries="${esc(h.id)}">View deliveries</button></div>
     </div>`).join('') : '<div class="empty">No webhook endpoints yet</div>'
+  const quickstart = nadiIntegration ? `# 1. Register or sign in on Amanat
+curl -s -X POST http://127.0.0.1:8811/api/gateway/register \\
+  -H 'content-type: application/json' \\
+  -d '{"name":"Demo Store","phone":"+919900000002","role":"merchant"}'
+
+# 2. The account must already exist in Nadi Admin with this SAME phone.
+#    Amanat never registers or invents SNSX Bank / Nadi Pay accounts.
+curl -s http://127.0.0.1:8811/api/gateway/available-accounts \\
+  -H "x-gateway-token: $TOKEN"
+
+# 3. Request one. It is delivered to the matching Android app.
+curl -s -X POST http://127.0.0.1:8811/api/gateway/connection-requests \\
+  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
+  -d '{"external_id":"&lt;nadi_admin_account_id&gt;"}'
+
+# 4. Accept in the SNSX Bank or Nadi Pay app, then create a link
+curl -s -X POST http://127.0.0.1:8811/api/gateway/links \\
+  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
+  -d '{"amount_paise":49900,"product_name":"Starter Kit","settlement_provider":"SNSX_BANK"}'
+
+# 5. Verify any receipt publicly
+curl -s http://127.0.0.1:8811/api/gateway/payments/&lt;payment_id&gt;/verify` : `# 1. Register or sign in on Amanat
+curl -s -X POST http://127.0.0.1:8811/api/gateway/register \\
+  -H 'content-type: application/json' \\
+  -d '{"name":"Demo Store","phone":"+919900000002","role":"merchant"}'
+
+# 2. Register the SAME phone in the local partner bridge (test mode only)
+curl -s -X POST http://127.0.0.1:8811/api/partner/register \\
+  -H 'content-type: application/json' \\
+  -d '{"provider":"SNSX_BANK","phone":"+919900000002","holder_name":"Demo Store","pin":"1234"}'
+
+# 3. Amanat sees only phone-matched accounts. Request one.
+curl -s http://127.0.0.1:8811/api/gateway/available-accounts \\
+  -H "x-gateway-token: $TOKEN"
+curl -s -X POST http://127.0.0.1:8811/api/gateway/connection-requests \\
+  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
+  -d '{"external_id":"&lt;partner_account_id&gt;"}'
+
+# 4. Accept in the partner app, then create a link
+curl -s -X POST http://127.0.0.1:8811/api/partner/requests/&lt;request_id&gt;/accept \\
+  -H "x-partner-token: $PTOKEN"
+curl -s -X POST http://127.0.0.1:8811/api/gateway/links \\
+  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
+  -d '{"amount_paise":49900,"product_name":"Starter Kit","settlement_provider":"SNSX_BANK"}'
+
+# 5. Verify any receipt publicly
+curl -s http://127.0.0.1:8811/api/gateway/payments/&lt;payment_id&gt;/verify`
   return `
     <div class="grid cols-2">
       <div class="card">
@@ -758,32 +833,7 @@ function viewDevelopers() {
     </div>
     <div class="card" style="margin-top:14px">
       <h3>API quickstart</h3><p class="sub">All endpoints use the same JSON conventions as the operator API</p>
-      <pre># 1. Register or sign in on Amanat
-curl -s -X POST http://127.0.0.1:8811/api/gateway/register \\
-  -H 'content-type: application/json' \\
-  -d '{"name":"Demo Store","phone":"+919900000002","role":"merchant"}'
-
-# 2. Register the SAME phone in the partner app (SNSX Bank / Nadi Pay)
-curl -s -X POST http://127.0.0.1:8811/api/partner/register \\
-  -H 'content-type: application/json' \\
-  -d '{"provider":"SNSX_BANK","phone":"+919900000002","holder_name":"Demo Store","pin":"1234"}'
-
-# 3. Amanat sees only phone-matched accounts. Request one.
-curl -s http://127.0.0.1:8811/api/gateway/available-accounts \\
-  -H "x-gateway-token: $TOKEN"
-curl -s -X POST http://127.0.0.1:8811/api/gateway/connection-requests \\
-  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
-  -d '{"external_id":"&lt;partner_account_id&gt;"}'
-
-# 4. Accept in the partner app, then create a link
-curl -s -X POST http://127.0.0.1:8811/api/partner/requests/&lt;request_id&gt;/accept \\
-  -H "x-partner-token: $PTOKEN"
-curl -s -X POST http://127.0.0.1:8811/api/gateway/links \\
-  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
-  -d '{"amount_paise":49900,"product_name":"Starter Kit","settlement_provider":"SNSX_BANK"}'
-
-# 5. Verify any receipt publicly
-curl -s http://127.0.0.1:8811/api/gateway/payments/&lt;payment_id&gt;/verify</pre>
+      <pre>${quickstart}</pre>
       <p class="muted" style="font-size:11px">Webhook signature: <code>sha256=HMAC_SHA256(secret, canonical_json(payload))</code>.</p>
     </div>`
 }
@@ -805,17 +855,19 @@ function viewSettings() {
       : a.state === 'REJECTED'
         ? `<button class="btn sm" data-request="${esc(a.id)}">Request again</button>`
         : a.state === 'PENDING'
-          ? `<span class="pill wait">Waiting for partner app</span>`
+          ? `<span class="pill wait">Waiting for app approval</span>`
           : a.state === 'CONNECTED'
             ? `<span class="pill ok">Connected</span>`
             : `<span class="pill bad">Blocked by an existing connection</span>`
     return `<div class="item">
       <div class="top"><b>${esc(a.provider_label)} · ${esc(a.account_ref_masked)}</b>${statePill(a.state)}</div>
-      <div class="meta">${esc(a.holder_name)} · registered phone ${esc(a.phone_masked)} · ${a.verified ? 'verified partner account' : 'unverified'}</div>
+      <div class="meta">${esc(a.holder_name)} · registered phone ${esc(a.phone_masked)} · ${a.verified ? (nadiIntegration ? 'verified Nadi Admin account' : 'verified partner account') : 'unverified'}</div>
       <div class="meta">${a.requested_at ? 'Requested ' + dt(a.requested_at) : 'Visible because its phone exactly matches your Amanat phone.'}${a.decision_reason ? ' · ' + esc(a.decision_reason) : ''}</div>
       <div class="acts">${action}</div>
     </div>`
-  }).join('') : '<div class="empty">No partner account is registered with your exact Amanat phone yet. Register the same phone in the <a href="/partner" target="_blank">partner app</a> first — Amanat will never invent or auto-add an account.</div>'
+  }).join('') : (nadiIntegration
+    ? '<div class="empty">No SNSX Bank or Nadi Pay account is recorded by Nadi Admin for your exact Amanat phone yet. Create the account in the matching Android app first — Amanat never invents or auto-adds an account.</div>'
+    : '<div class="empty">No partner account is registered with your exact Amanat phone yet. Register the same phone in the <a href="/partner" target="_blank">partner app</a> first — Amanat will never invent or auto-add an account.</div>')
   const requests = state.requests.length ? state.requests.map((r) => `<div class="item">
       <div class="top"><b>${esc(r.provider_label)} · ${esc(r.account_ref_masked)}</b>${statePill(r.status)}</div>
       <div class="meta">${esc(r.request_ref)} · requested ${dt(r.requested_at)}${r.decided_at ? ' · decided ' + dt(r.decided_at) : ''}</div>
@@ -835,9 +887,10 @@ function viewSettings() {
       </dl>
       <div class="divider"></div>
       <h3>Phone matching rule</h3>
-      <p class="sub">Only partner accounts whose registered phone exactly equals <code>${esc(user.phone_masked)}</code> are visible. There is no phone field here on purpose: you cannot type a number, add a demo identity, or auto-provision an account.</p>
+      <p class="sub">Only ${nadiIntegration ? 'Nadi Admin accounts' : 'partner accounts'} whose registered phone exactly equals <code>${esc(user.phone_masked)}</code> are visible. There is no phone field here on purpose: you cannot type a number, add a demo identity, or auto-provision an account.</p>
       <div class="row" style="margin-top:10px">
-        <a class="btn soft" href="/partner" target="_blank">Open partner app</a>
+        <a class="btn soft" href="/partner" target="_blank" data-partner-web>Open partner app</a>
+        <span class="nadi-app-only" style="align-self:center">Approve requests in the SNSX Bank or Nadi Pay app.</span>
         <button class="btn ghost" id="refreshConnections">Re-check matching accounts</button>
       </div>
       <div class="divider"></div>
@@ -845,18 +898,18 @@ function viewSettings() {
       <div class="list">${conns}</div>
     </div>
     <div class="card">
-      <h3>Matching partner accounts</h3><p class="sub">Found by phone, never entered manually</p>
+      <h3>${nadiIntegration ? 'Matching SNSX / Nadi accounts' : 'Matching partner accounts'}</h3><p class="sub">Found by phone, never entered manually</p>
       <div class="list">${available}</div>
       <div class="divider"></div>
-      <h3>Request history</h3><p class="sub">Acceptance and rejection happen in the partner app</p>
+      <h3>Request history</h3><p class="sub">Acceptance and rejection happen in the ${nadiIntegration ? 'SNSX Bank or Nadi Pay app' : 'partner app'}</p>
       <div class="list">${requests}</div>
     </div>
     <div class="card" style="grid-column:1/-1">
       <h3>Sandbox boundaries</h3>
       <ul class="muted" style="font-size:12px;padding-left:18px;line-height:1.8">
         <li>No real money, live UPI, bank API or escrow.</li>
-        <li>Partner accounts are local registrations in the SNSX/Nadi bridge, matched strictly by phone.</li>
-        <li>No external app is contacted; partner events are queued locally.</li>
+        <li>${nadiIntegration ? 'Accounts and approvals come from the real Nadi Admin registry and the SNSX Bank / Nadi Pay Android apps; the Amanat ledger remains a local sandbox.' : 'Partner accounts are local registrations in the SNSX/Nadi bridge, matched strictly by phone.'}</li>
+        <li>${nadiIntegration ? 'Nadi Admin is the source of truth. Amanat mirrors account and request state and cannot forge an acceptance.' : 'No external app is contacted; partner events are queued locally.'}</li>
         <li>No RBI/NPCI approval and no zero-fee UPI claim. Public fee wording is “0% Amanat platform fee on UPI”.</li>
       </ul>
     </div>
@@ -929,10 +982,10 @@ function bind(view) {
     } catch (e) { toast(e.message, 'error') }
   })
   document.querySelectorAll('[data-request]').forEach((b) => b.onclick = async () => {
-    if (!confirm('Send a connection request to this partner account? The partner app must accept it.')) return
+    if (!confirm('Send a connection request for this account? It must be accepted in the ' + (nadiIntegration ? 'SNSX Bank or Nadi Pay app.' : 'partner app.'))) return
     try {
       await api('/api/gateway/connection-requests', { method: 'POST', body: JSON.stringify({ external_id: b.dataset.request }) })
-      toast('Request sent — waiting for the partner app'); await reload()
+      toast('Request sent — waiting for app approval'); await reload()
     } catch (e) { toast(e.message, 'error') }
   })
   document.querySelectorAll('[data-cancel-request]').forEach((b) => b.onclick = async () => {
@@ -1077,7 +1130,7 @@ function bindSettings() {
   }
 }
 
-boot()
+detectIntegration().then(boot)
 </script>
 </body>
 </html>

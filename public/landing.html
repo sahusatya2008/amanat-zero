@@ -68,6 +68,9 @@
   .foot-in .spacer { flex:1 }
   @media (max-width:900px) { .hero { grid-template-columns:1fr; padding-top:50px } .features,.steps { grid-template-columns:1fr 1fr } .nav-links { display:none } }
   @media (max-width:620px) { .features,.steps { grid-template-columns:1fr } .band .btn { margin-left:0 } }
+body.nadi-on [data-partner-web] { display:none !important }
+.nadi-app-only-block { display:none }
+body.nadi-on .nadi-app-only-block { display:block }
 </style>
 </head>
 <body>
@@ -79,7 +82,7 @@
       <a href="#product">Product</a>
       <a href="#developers">Developers</a>
       <a href="#pricing">Pricing</a>
-      <a href="/partner">Partner app</a>
+      <a href="/partner" data-partner-web>Partner app</a>
       <a href="/admin">Operator</a>
     </div>
     <a class="btn primary" href="/gateway">Open dashboard</a>
@@ -90,10 +93,10 @@
   <div>
     <div class="eyebrow">Phone-matched SNSX / Nadi payment stack</div>
     <h1>Accept payments.<br/><em>Keep full control.</em></h1>
-    <p class="lead">A closed-loop sandbox gateway where an Amanat merchant can only see SNSX Bank / Nadi Pay accounts registered with the same phone — and can only use one after the partner app accepts the connection. Payment links, hosted checkout, payouts, analytics and an operator console, with 0% Amanat platform fee on UPI.</p>
+    <p class="lead">A closed-loop sandbox gateway where an Amanat merchant can only see SNSX Bank / Nadi Pay accounts registered with the same phone — and can only use one after approving the connection inside the matching app. Payment links, hosted checkout, payouts, analytics and an operator console, with 0% Amanat platform fee on UPI.</p>
     <div class="hero-actions">
       <a class="btn primary" href="/gateway">Create sandbox account</a>
-      <a class="btn ghost" href="/partner">Open partner app</a>
+      <a class="btn ghost" href="/partner" data-partner-web>Open partner app</a>
     </div>
     <div class="micro">No phone entry · No demo accounts · No auto-provisioning · No real money · No live bank API</div>
   </div>
@@ -119,9 +122,9 @@
     </div>
     <div class="features">
       <div class="feature"><div class="ic">↗</div><h3>Payment links</h3><p>Fixed-amount links bound to an accepted settlement account, with product name, description, optional photo, expiry and rules like single-use or provider-locked payers.</p></div>
-      <div class="feature"><div class="ic">▣</div><h3>Hosted checkout</h3><p>A branded payment page that lists only phone-matched partner accounts and requires an accepted connection before any debit.</p></div>
-      <div class="feature"><div class="ic">◎</div><h3>Partner approval</h3><p>A request goes to the matching SNSX Bank / Nadi Pay account. Only acceptance creates a usable connection; rejection stays visible in payouts.</p></div>
-      <div class="feature"><div class="ic">⇩</div><h3>Payouts</h3><p>Move sandbox balance only to an accepted partner connection and see the same payout in the partner app.</p></div>
+      <div class="feature"><div class="ic">▣</div><h3>Hosted checkout</h3><p>A branded payment page that lists only phone-matched SNSX / Nadi accounts and requires an accepted connection before any debit.</p></div>
+      <div class="feature"><div class="ic">◎</div><h3>App approval</h3><p>A request goes to the matching SNSX Bank / Nadi Pay Android app. Only your acceptance creates a usable connection; rejection stays visible in payouts.</p></div>
+      <div class="feature"><div class="ic">⇩</div><h3>Payouts</h3><p>Move sandbox balance only to an accepted connection and see the same payout in the Amanat ledger.</p></div>
       <div class="feature"><div class="ic">▤</div><h3>Analytics &amp; reports</h3><p>Daily collections, success rate, average ticket, provider split, top links and CSV transaction exports.</p></div>
       <div class="feature"><div class="ic">⌘</div><h3>Operator console</h3><p>User details, activities, matching accounts, connection requests, payments, settlements, payouts, balances and controls in one rebuilt console.</p></div>
     </div>
@@ -132,9 +135,9 @@
   <div class="wrap">
     <div class="section-head"><h2>From signup to first payment in minutes</h2><p>The same journey a real merchant would follow, with sandbox safety at every step.</p></div>
     <div class="steps">
-      <div class="step"><b>1. Register</b><span>Create an Amanat account with a real phone. Register the same phone inside the SNSX Bank / Nadi Pay partner app.</span></div>
-      <div class="step"><b>2. Request &amp; approve</b><span>Amanat shows only phone-matched partner accounts. Request one; the partner app accepts or rejects it.</span></div>
-      <div class="step"><b>3. Get paid</b><span>Create a link against the accepted account, share checkout, and see collections, payouts and receipts on both sides.</span></div>
+      <div class="step"><b>1. Register</b><span>Create an Amanat account with a real phone. Use the same phone for your account in the SNSX Bank or Nadi Pay Android app.</span></div>
+      <div class="step"><b>2. Request &amp; approve</b><span>Amanat shows only phone-matched accounts recorded by Nadi Admin. Request one; you accept or reject it inside the matching app.</span></div>
+      <div class="step"><b>3. Get paid</b><span>Create a link against the accepted account, share checkout, and see collections, payouts and receipts in the sandbox ledger.</span></div>
     </div>
   </div>
 </section>
@@ -148,7 +151,7 @@
       </div>
       <a class="btn primary" href="/gateway">Start in sandbox</a>
     </div>
-    <p class="warn" style="margin-top:16px">This is a closed-loop sandbox. It does not move real money, connect to a live bank, or claim RBI/NPCI approval. SNSX Bank and Nadi Pay partner accounts are local registrations in a bridge, matched strictly by phone, and connections exist only after partner-app acceptance.</p>
+    <p class="warn" style="margin-top:16px"><span data-partner-web>This is a closed-loop sandbox. It does not move real money, connect to a live bank, or claim RBI/NPCI approval. SNSX Bank and Nadi Pay accounts are local bridge registrations, matched strictly by phone, and connections exist only after partner-app acceptance.</span><span class="nadi-app-only-block">This is a closed-loop sandbox. It does not move real money, connect to a live bank, or claim RBI/NPCI approval. SNSX Bank and Nadi Pay accounts are recorded by Nadi Admin, matched strictly by phone, and become usable only after you approve the request inside the matching Android app. Amanat’s ledger remains local sandbox data.</span></p>
   </div>
 </section>
 
@@ -158,11 +161,17 @@
     <span class="badge">SANDBOX</span>
     <div class="spacer"></div>
     <a href="/gateway">Dashboard</a>
-    <a href="/partner">Partner app</a>
+    <a href="/partner" data-partner-web>Partner app</a>
     <a href="/admin">Operator console</a>
     <a href="/health">Health</a>
     <span>© 2026 Satya Narayan Sahu. All rights reserved. No license granted.</span>
   </div>
 </footer>
+<script>
+fetch('/health').then((response) => response.json()).then((health) => {
+  const on = /Nadi Admin/i.test(String(health.partner_integration || ''))
+  document.body.classList.toggle('nadi-on', on)
+}).catch(() => {})
+</script>
 </body>
 </html>

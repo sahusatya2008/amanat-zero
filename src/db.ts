@@ -251,8 +251,7 @@ db.exec(`
     phone TEXT NOT NULL,
     account_ref TEXT NOT NULL,
     holder_name TEXT NOT NULL,
-    state TEXT NOT NULL DEFAULT 'ACTIVE',
-    UNIQUE(provider, phone)
+    state TEXT NOT NULL DEFAULT 'ACTIVE'
   );
 
   CREATE TABLE IF NOT EXISTS user_connections (
@@ -467,6 +466,86 @@ ensureColumn('gateway_payouts', 'account_ref', 'TEXT')
 ensureColumn('gateway_events', 'external_id', 'TEXT')
 ensureColumn('user_connections', 'request_id', 'TEXT')
 ensureColumn('user_connections', 'accepted_at', 'INTEGER')
+ensureColumn('external_identities', 'remote_account_id', 'TEXT')
+ensureColumn('external_identities', 'remote_user_id', 'TEXT')
+ensureColumn('external_identities', 'remote_metadata_json', 'TEXT')
+ensureColumn('gateway_connection_requests', 'remote_request_id', 'TEXT')
+ensureColumn('gateway_connection_requests', 'channel', "TEXT NOT NULL DEFAULT 'PARTNER_WEB'")
+
+/**
+ * A registered phone can own several real SNSX Bank accounts (Nadi allows up
+ * to three). The original table had UNIQUE(provider, phone), which cannot
+ * represent that. Rebuild exactly once when that legacy constraint is found.
+ * Partner-web rows keep a partial unique index so their old behaviour is
+ * unchanged; Nadi-sourced rows are keyed by their remote account id.
+ */
+function hasLegacyIdentityPhoneConstraint() {
+  const indexes = db.prepare('PRAGMA index_list(external_identities)').all() as any[]
+  for (const index of indexes) {
+    if (!index.unique || index.partial) continue
+    const name = String(index.name).replace(/'/g, "''")
+    const columns = db.prepare(`PRAGMA index_info('${name}')`).all() as any[]
+    const names = columns.sort((a, b) => a.seqno - b.seqno).map((column) => column.name)
+    if (names.length === 2 && names[0] === 'provider' && names[1] === 'phone') return true
+  }
+  return false
+}
+
+const multiAccountMigration = one<{ value: string }>(
+  "SELECT value FROM meta WHERE key = 'gateway_multi_account_identities_v1'",
+)
+if (!multiAccountMigration) {
+  if (hasLegacyIdentityPhoneConstraint()) {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      db.exec(`
+        CREATE TABLE external_identities_multi_v1 (
+          id TEXT PRIMARY KEY,
+          provider TEXT NOT NULL,
+          phone TEXT NOT NULL,
+          account_ref TEXT NOT NULL,
+          holder_name TEXT NOT NULL,
+          state TEXT NOT NULL DEFAULT 'ACTIVE',
+          source TEXT NOT NULL DEFAULT 'SEED',
+          created_by TEXT,
+          verified INTEGER NOT NULL DEFAULT 1,
+          pin_hash TEXT,
+          pin_salt TEXT,
+          partner_token TEXT,
+          partner_registered_at INTEGER,
+          last_login_at INTEGER,
+          opening_balance_paise INTEGER NOT NULL DEFAULT 0,
+          remote_account_id TEXT,
+          remote_user_id TEXT,
+          remote_metadata_json TEXT
+        );
+        INSERT INTO external_identities_multi_v1
+          (id, provider, phone, account_ref, holder_name, state, source, created_by, verified,
+           pin_hash, pin_salt, partner_token, partner_registered_at, last_login_at,
+           opening_balance_paise, remote_account_id, remote_user_id, remote_metadata_json)
+        SELECT id, provider, phone, account_ref, holder_name, state, source, created_by, verified,
+           pin_hash, pin_salt, partner_token, partner_registered_at, last_login_at,
+           opening_balance_paise, remote_account_id, remote_user_id, remote_metadata_json
+        FROM external_identities;
+        DROP TABLE external_identities;
+        ALTER TABLE external_identities_multi_v1 RENAME TO external_identities;
+      `)
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_external_partner_phone
+      ON external_identities(provider, phone) WHERE source = 'PARTNER';
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_external_remote_account
+      ON external_identities(provider, remote_account_id) WHERE remote_account_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_external_phone_state ON external_identities(phone, state);
+    CREATE INDEX IF NOT EXISTS idx_external_provider_state ON external_identities(provider, state);
+  `)
+  run("INSERT INTO meta(key, value) VALUES('gateway_multi_account_identities_v1', ?)", String(Date.now()))
+}
 
 /**
  * One-time strict-identity migration.

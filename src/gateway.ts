@@ -2,19 +2,27 @@ import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import { canonical, DOMAIN, sha256 } from './crypto.ts'
 import { AppError, appendAudit, killSwitchOn, signAsServer, verifyAsServer } from './core.ts'
 import { many, one, run, transaction } from './db.ts'
+import {
+  cancelNadiLinkRequest,
+  createNadiLinkRequest,
+  isNadiIntegrationEnabled,
+  normalisePhone as nadiPhone,
+  revokeNadiLinkRequest,
+} from './nadi.ts'
 
 /**
  * SNSX Fin System · Amanat Pay Gateway — closed-loop sandbox.
  *
  * Identity connection is strict:
- *   1. A partner account exists in the local SNSX Bank / Nadi Pay registry.
- *   2. The Amanat user's registered phone must equal the partner account phone.
+ *   1. Nadi Admin holds the real SNSX Bank / Nadi Pay account record.
+ *   2. The Amanat user's registered phone must match its final ten digits.
  *   3. The user can only request a visible matching account.
- *   4. The request is accepted or rejected inside the partner app surface.
+ *   4. The request is accepted or rejected inside the SNSX Bank or Nadi app.
  *   5. Only an accepted request becomes a usable settlement/payment connection.
  *
- * Every account, wallet, payout and settlement below is local. No network call,
- * no real money, no bank/UPI integration, no claim of approval.
+ * When NADI_INTEGRATION_URL and NADI_INTEGRATION_KEY are set, Nadi Admin is the
+ * source of truth. The local partner-web bridge remains only as an explicit
+ * test/fallback mode when integration is disabled. No real money is moved.
  */
 
 const PROVIDERS = ['SNSX_BANK', 'NADI_PAY'] as const
@@ -60,6 +68,21 @@ function normalisePhone(value: any) {
     throw new AppError('phone must be 8–15 digits, optionally prefixed with +')
   }
   return phone
+}
+
+/** True when both numbers share the same final ten digits. */
+function sameRegisteredPhone(left: any, right: any) {
+  const phone = nadiPhone(left)
+  return phone.length === 10 && phone === nadiPhone(right)
+}
+
+function nadiFailure(error: unknown): AppError {
+  if (error instanceof AppError) return error
+  return new AppError(
+    error instanceof Error ? error.message : 'Nadi Admin integration failed',
+    502,
+    'NADI_INTEGRATION_UNAVAILABLE',
+  )
 }
 
 function hashPartnerPin(pin: any) {
@@ -150,7 +173,10 @@ function publicConnection(row: any) {
     holder_name: row.holder_name,
     source: row.source || 'PARTNER',
     verified: row.verified === 1,
-    note: 'Accepted in the SNSX Bank / Nadi Pay partner app. Local sandbox connection only.',
+    note:
+      row.source === 'NADI_ADMIN'
+        ? 'Accepted inside the SNSX Bank / Nadi app. Nadi Admin is the source of truth; local sandbox connection only.'
+        : 'Accepted in the local partner bridge. Local sandbox connection only.',
   }
 }
 
@@ -174,6 +200,8 @@ function connectionRequestView(row: any) {
     decided_at: row.decided_at || null,
     decision_reason: row.decision_reason || null,
     decided_by: row.decided_by || null,
+    channel: row.channel || 'PARTNER_WEB',
+    remote_request_id: row.remote_request_id || null,
   }
 }
 
@@ -340,14 +368,21 @@ export function walletFor(userId: string) {
 
 export function me(token: string) {
   const user = getUserByToken(token)
+  const integrationEnabled = isNadiIntegrationEnabled()
   return {
     user,
     wallet: walletFor(user.id),
     connections: listConnections(token),
     connection_requests: listConnectionRequests(token),
     available_accounts: availableAccounts(token),
-    notice:
-      'Only partner accounts registered with your exact Amanat phone are shown. The partner app decides every connection request.',
+    integration: {
+      enabled: integrationEnabled,
+      account_source: integrationEnabled ? 'NADI_ADMIN' : 'LOCAL_PARTNER_BRIDGE',
+      approval_surface: integrationEnabled ? 'SNSX_BANK_APP_OR_NADI_APP' : 'LOCAL_PARTNER_BRIDGE',
+    },
+    notice: integrationEnabled
+      ? 'Only real SNSX Bank / Nadi Pay accounts recorded by Nadi Admin for your registered phone are shown. Accept or reject every request inside the SNSX Bank or Nadi app.'
+      : 'Only local bridge accounts registered with your exact Amanat phone are shown. The local partner bridge decides every request.',
   }
 }
 
@@ -357,11 +392,12 @@ export function listConnections(token: string) {
 
 export function availableAccounts(token: string) {
   const user = getUserByToken(token)
+  const integrationEnabled = isNadiIntegrationEnabled()
   const accounts = many<any>(
-    `SELECT * FROM external_identities
-     WHERE phone = ? AND state = 'ACTIVE' ORDER BY provider`,
-    user.phone,
+    "SELECT * FROM external_identities WHERE state = 'ACTIVE' ORDER BY provider, partner_registered_at DESC",
   )
+    .filter((account) => sameRegisteredPhone(account.phone, user.phone))
+    .filter((account) => !integrationEnabled || account.source === 'NADI_ADMIN')
   const connections = internalConnections(user.id)
   return accounts.map((account) => {
     const connection = connections.find((c) => c.external_id === account.id) || null
@@ -392,15 +428,19 @@ export function availableAccounts(token: string) {
       connection_id: connection?.id || null,
       request_id: latest?.id || null,
       request_status: latest?.status || null,
+      request_channel: latest?.channel || null,
       requested_at: latest?.requested_at || null,
       decided_at: latest?.decided_at || null,
       decision_reason: latest?.decision_reason || null,
-      note: 'This account is visible because its registered phone exactly matches your Amanat phone.',
+      note:
+        account.source === 'NADI_ADMIN'
+          ? 'Real account recorded by Nadi Admin for your registered phone. Approve the request inside the SNSX Bank / Nadi app.'
+          : 'This local bridge account is visible because its registered phone exactly matches your Amanat phone.',
     }
   })
 }
 
-export function requestConnection(token: string, input: any) {
+function requestableAccount(token: string, input: any) {
   const user = getUserByToken(token)
   const externalId = input?.external_id
   if (!externalId) throw new AppError('external_id is required')
@@ -408,10 +448,10 @@ export function requestConnection(token: string, input: any) {
     "SELECT * FROM external_identities WHERE id = ? AND state = 'ACTIVE'",
     String(externalId),
   )
-  if (!account) throw new AppError('partner account not found or inactive', 404, 'ACCOUNT_NOT_FOUND')
-  if (account.phone !== user.phone) {
+  if (!account) throw new AppError('account not found or inactive', 404, 'ACCOUNT_NOT_FOUND')
+  if (!sameRegisteredPhone(account.phone, user.phone)) {
     throw new AppError(
-      'this partner account is not registered with your Amanat phone — it cannot be requested',
+      'this account is not registered with your Amanat phone — it cannot be requested',
       403,
       'PHONE_MISMATCH',
     )
@@ -432,26 +472,45 @@ export function requestConnection(token: string, input: any) {
   )
   if (pending) {
     throw new AppError(
-      'a connection request is already waiting for approval in the partner app',
+      'a connection request is already waiting for approval in the SNSX Bank / Nadi app',
       409,
       'REQUEST_PENDING',
     )
   }
-  const id = 'creq_' + randomUUID()
-  const requestRef = 'CR-' + randomBytes(5).toString('hex').toUpperCase()
-  const note = String(input?.note || '').slice(0, 280)
+  return { user, account }
+}
+
+function insertConnectionRequest(
+  user: any,
+  account: any,
+  input: {
+    requestId?: string
+    requestRef?: string
+    note?: string
+    channel?: 'PARTNER_WEB' | 'NADI_APP'
+    remoteRequestId?: string | null
+  } = {},
+) {
+  const id = input.requestId || 'creq_' + randomUUID()
+  const requestRef = input.requestRef || 'CR-' + randomBytes(5).toString('hex').toUpperCase()
+  const note = String(input.note || '').slice(0, 280)
+  const channel = input.channel || 'PARTNER_WEB'
   return transaction(() => {
     run(
-      `INSERT INTO gateway_connection_requests(id, request_ref, user_id, provider, external_id, phone, status, note, requested_at)
-       VALUES(?,?,?,?,?,?,'PENDING',?,?)`,
+      `INSERT INTO gateway_connection_requests
+        (id, request_ref, user_id, provider, external_id, phone, status, note, requested_at,
+         remote_request_id, channel)
+       VALUES(?,?,?,?,?,?,'PENDING',?,?,?,?)`,
       id,
       requestRef,
       user.id,
       account.provider,
       account.id,
-      user.phone,
+      channel === 'NADI_APP' ? `+91${nadiPhone(user.phone)}` : user.phone,
       note,
       Date.now(),
+      input.remoteRequestId || null,
+      channel,
     )
     const payload = {
       request_id: id,
@@ -462,17 +521,75 @@ export function requestConnection(token: string, input: any) {
       role: user.role,
       provider: account.provider,
       account_ref: mask(account.account_ref),
+      channel,
       note,
     }
-    queueEvent('CONNECTION_REQUESTED', APP_FOR_PROVIDER[account.provider as Provider], payload, account.id)
+    if (channel !== 'NADI_APP') {
+      queueEvent('CONNECTION_REQUESTED', APP_FOR_PROVIDER[account.provider as Provider], payload, account.id)
+    }
     queueEvent('CONNECTION_REQUESTED', 'SNSX_FIN_SYSTEM', payload, account.id)
     appendAudit(user.id, 'gateway_connection_requested', id, {
       provider: account.provider,
       external_id: account.id,
       request_ref: requestRef,
+      channel,
     })
     return connectionRequestView(loadRequest(id))
   })
+}
+
+export function requestConnection(token: string, input: any) {
+  const { user, account } = requestableAccount(token, input)
+  return insertConnectionRequest(user, account, { note: input?.note })
+}
+
+/**
+ * Route-facing variant. Nadi-sourced accounts create the request inside Nadi
+ * Admin first, then mirror it locally. Nothing is accepted here.
+ */
+export async function requestConnectionIntegrated(token: string, input: any) {
+  const { user, account } = requestableAccount(token, input)
+  if (account.source !== 'NADI_ADMIN') {
+    return insertConnectionRequest(user, account, { note: input?.note })
+  }
+  if (!isNadiIntegrationEnabled()) {
+    throw new AppError(
+      'Nadi Admin integration is not configured; real SNSX/Nadi accounts cannot be requested',
+      503,
+      'NADI_NOT_CONFIGURED',
+    )
+  }
+  const requestId = 'creq_' + randomUUID()
+  const requestRef = 'CR-' + randomBytes(5).toString('hex').toUpperCase()
+  let remote: any
+  try {
+    remote = await createNadiLinkRequest({
+      amanatUserId: user.id,
+      amanatName: user.business_name || user.name,
+      amanatPhone: user.phone,
+      provider: account.provider,
+      remoteUserId: account.remote_user_id,
+      remoteAccountId: account.provider === 'SNSX_BANK' ? account.remote_account_id : null,
+      requestRef: requestId,
+      note: String(input?.note || '').slice(0, 280),
+    })
+  } catch (error) {
+    throw nadiFailure(error)
+  }
+  try {
+    return insertConnectionRequest(user, account, {
+      requestId,
+      requestRef,
+      note: input?.note,
+      channel: 'NADI_APP',
+      remoteRequestId: remote?.request?.id || null,
+    })
+  } catch (error) {
+    if (remote?.request?.id) {
+      void cancelNadiLinkRequest(String(remote.request.id)).catch(() => undefined)
+    }
+    throw error
+  }
 }
 
 export function listConnectionRequests(token: string) {
@@ -504,12 +621,37 @@ export function cancelConnectionRequest(token: string, id: string) {
     id,
   )
   const account = one<any>('SELECT * FROM external_identities WHERE id = ?', row.external_id)
-  queueEvent('CONNECTION_REQUEST_CANCELLED', APP_FOR_PROVIDER[row.provider as Provider], {
-    request_id: id,
-    user_id: user.id,
-  }, row.external_id)
-  appendAudit(user.id, 'gateway_connection_request_cancelled', id, { provider: row.provider })
+  if (row.channel !== 'NADI_APP') {
+    queueEvent('CONNECTION_REQUEST_CANCELLED', APP_FOR_PROVIDER[row.provider as Provider], {
+      request_id: id,
+      user_id: user.id,
+    }, row.external_id)
+  }
+  appendAudit(user.id, 'gateway_connection_request_cancelled', id, {
+    provider: row.provider,
+    channel: row.channel || 'PARTNER_WEB',
+    account_ref: mask(account?.account_ref),
+  })
   return connectionRequestView(loadRequest(id))
+}
+
+/** Cancel locally only after Nadi Admin has cancelled the app-side request. */
+export async function cancelConnectionRequestIntegrated(token: string, id: string) {
+  const user = getUserByToken(token)
+  const row = one<any>(
+    "SELECT * FROM gateway_connection_requests WHERE id = ? AND user_id = ? AND status = 'PENDING'",
+    id,
+    user.id,
+  )
+  if (!row) throw new AppError('pending connection request not found', 404, 'NOT_FOUND')
+  if (row.channel === 'NADI_APP' && row.remote_request_id) {
+    try {
+      await cancelNadiLinkRequest(String(row.remote_request_id))
+    } catch (error) {
+      throw nadiFailure(error)
+    }
+  }
+  return cancelConnectionRequest(token, id)
 }
 
 /** Removed: direct phone entry is no longer part of the product. */
@@ -927,14 +1069,40 @@ export function disconnectIdentity(token: string, id: string) {
   const user = getUserByToken(token)
   const row = one<any>("SELECT * FROM user_connections WHERE id = ? AND state = 'ACTIVE'", id)
   if (!row || row.user_id !== user.id) throw new AppError('connection not found', 404, 'NOT_FOUND')
+  const request = row.request_id
+    ? one<any>('SELECT channel FROM gateway_connection_requests WHERE id = ?', row.request_id)
+    : null
   run("UPDATE user_connections SET state = 'DISCONNECTED' WHERE id = ?", id)
-  queueEvent('CONNECTION_DISCONNECTED', APP_FOR_PROVIDER[row.provider as Provider], {
-    user_id: user.id,
-    connection_id: id,
-    by: 'MERCHANT',
-  }, row.external_id)
-  appendAudit(user.id, 'gateway_identity_disconnected', id, { provider: row.provider })
+  if (request?.channel !== 'NADI_APP') {
+    queueEvent('CONNECTION_DISCONNECTED', APP_FOR_PROVIDER[row.provider as Provider], {
+      user_id: user.id,
+      connection_id: id,
+      by: 'MERCHANT',
+    }, row.external_id)
+  }
+  appendAudit(user.id, 'gateway_identity_disconnected', id, {
+    provider: row.provider,
+    channel: request?.channel || 'PARTNER_WEB',
+  })
   return { id, state: 'DISCONNECTED' }
+}
+
+/** Revoke the app-side link first, then remove the local connection. */
+export async function disconnectIdentityIntegrated(token: string, id: string) {
+  const user = getUserByToken(token)
+  const row = one<any>("SELECT * FROM user_connections WHERE id = ? AND state = 'ACTIVE'", id)
+  if (!row || row.user_id !== user.id) throw new AppError('connection not found', 404, 'NOT_FOUND')
+  const request = row.request_id
+    ? one<any>('SELECT * FROM gateway_connection_requests WHERE id = ?', row.request_id)
+    : null
+  if (request?.channel === 'NADI_APP' && request.remote_request_id) {
+    try {
+      await revokeNadiLinkRequest(String(request.remote_request_id))
+    } catch (error) {
+      throw nadiFailure(error)
+    }
+  }
+  return disconnectIdentity(token, id)
 }
 
 export function topup(token: string, input: any) {

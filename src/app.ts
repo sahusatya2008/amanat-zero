@@ -31,6 +31,7 @@ import {
   archiveProduct,
   availableAccounts,
   cancelConnectionRequest,
+  cancelConnectionRequestIntegrated,
   closeLink,
   connectIdentity,
   createApiKey,
@@ -39,6 +40,7 @@ import {
   createProduct,
   createWebhook,
   disconnectIdentity,
+  disconnectIdentityIntegrated,
   duplicateLink,
   exportPaymentsCsv,
   gatewayAdmin,
@@ -76,6 +78,7 @@ import {
   registerUser,
   rejectPartnerRequest,
   requestConnection,
+  requestConnectionIntegrated,
   requestPayout,
   revokeApiKey,
   simulateWebhook,
@@ -84,6 +87,8 @@ import {
   verifyPayment,
   webhookEvents,
 } from './gateway.ts'
+import { syncNadiForToken } from './nadi-sync.ts'
+import { isNadiIntegrationEnabled } from './nadi.ts'
 
 const PORT = Number(process.env.AMANAT_PORT || 8811)
 const HOST = process.env.AMANAT_HOST || '127.0.0.1'
@@ -149,6 +154,23 @@ function partnerToken(req: http.IncomingMessage, url: URL) {
   return token
 }
 
+/**
+ * Pull real account/request state from Nadi Admin before answering identity
+ * routes. When integration is on, a failed Nadi sync must not silently leave a
+ * stale account list or a stale acceptance in place.
+ */
+async function prepareNadi(token: string, required: boolean) {
+  const result = await syncNadiForToken(token)
+  if (!result.ok && !result.skipped && required) {
+    throw new core.AppError(
+      result.error || 'Nadi Admin registry is unavailable',
+      503,
+      'NADI_INTEGRATION_UNAVAILABLE',
+    )
+  }
+  return result
+}
+
 function match(pathname: string, pattern: RegExp): string[] | null {
   const result = pattern.exec(pathname)
   return result ? result.slice(1) : null
@@ -160,6 +182,7 @@ export function createServer() {
   const payHtml = readFileSync(path.join(process.cwd(), 'public', 'pay.html'))
   const partnerHtml = readFileSync(path.join(process.cwd(), 'public', 'partner.html'))
   const landingHtml = readFileSync(path.join(process.cwd(), 'public', 'landing.html'))
+  const nadiIntegrationOn = isNadiIntegrationEnabled()
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', `http://${HOST}`)
@@ -177,6 +200,14 @@ export function createServer() {
         return text(res, 200, gatewayHtml.toString('utf8'), 'text/html; charset=utf-8')
       }
       if (method === 'GET' && p === '/partner') {
+        if (nadiIntegrationOn) {
+          return text(
+            res,
+            410,
+            'Web partner approvals are retired while Nadi Admin integration is enabled. Accept or reject Amanat requests inside the SNSX Bank or Nadi Pay Android app.',
+            'text/plain; charset=utf-8',
+          )
+        }
         return text(res, 200, partnerHtml.toString('utf8'), 'text/html; charset=utf-8')
       }
       if (method === 'GET' && (params = match(p, /^\/pay\/([^/]+)$/))) {
@@ -188,7 +219,9 @@ export function createServer() {
           project: 'SNSX Fin System · Amanat Pay Gateway',
           sandbox: true,
           real_money: false,
-          partner_integration: 'local closed-loop bridge',
+          partner_integration: nadiIntegrationOn
+            ? 'Nadi Admin records + SNSX Bank / Nadi app approvals'
+            : 'local closed-loop bridge',
           chains: core.verifyChains().ok,
         })
       }
@@ -198,7 +231,14 @@ export function createServer() {
           tagline: 'Payments with rules, not just a tap.',
           phase: 'sandbox',
           real_money: false,
-          identity_model: 'same-phone partner account + partner-app acceptance',
+          identity_model: nadiIntegrationOn
+            ? 'Nadi Admin account registry + same-phone match + SNSX Bank / Nadi app approval'
+            : 'same-phone partner account + local bridge approval',
+          integration: {
+            enabled: nadiIntegrationOn,
+            source: nadiIntegrationOn ? 'NADI_ADMIN' : 'LOCAL_PARTNER_BRIDGE',
+            approvals: nadiIntegrationOn ? 'SNSX_BANK_APP_OR_NADI_APP' : 'LOCAL_PARTNER_BRIDGE',
+          },
           fee_policy: '0% Amanat platform fee on UPI; partner/rail MDR shown separately when live',
           rails: core.rails(),
           admin_token_env: 'AMANAT_ADMIN_TOKEN',
@@ -233,10 +273,17 @@ export function createServer() {
       if (method === 'POST' && p === '/api/gateway/register') return json(res, 201, registerUser(body))
       if (method === 'POST' && p === '/api/gateway/login') return json(res, 200, loginUser(body))
 
-      /* ---------------- Partner app: SNSX Bank / Nadi Pay side ---------------- */
-      if (method === 'POST' && p === '/api/partner/register') return json(res, 201, registerPartnerAccount(body))
-      if (method === 'POST' && p === '/api/partner/login') return json(res, 200, loginPartnerAccount(body))
+      /* ---------------- Partner bridge (fallback only) ---------------- */
       if (p.startsWith('/api/partner/')) {
+        if (nadiIntegrationOn) {
+          return json(res, 410, {
+            error:
+              'web partner approvals are retired while Nadi Admin integration is enabled — use the SNSX Bank or Nadi Pay Android app',
+            code: 'PARTNER_WEB_RETIRED',
+          })
+        }
+        if (method === 'POST' && p === '/api/partner/register') return json(res, 201, registerPartnerAccount(body))
+        if (method === 'POST' && p === '/api/partner/login') return json(res, 200, loginPartnerAccount(body))
         const token = partnerToken(req, url)
         if (method === 'GET' && p === '/api/partner/me') return json(res, 200, partnerMe(token))
         if (method === 'POST' && p === '/api/partner/logout') return json(res, 200, logoutPartnerAccount(token))
@@ -250,25 +297,42 @@ export function createServer() {
 
       if (p.startsWith('/api/gateway/')) {
         const token = gatewayToken(req, url)
-        if (method === 'GET' && p === '/api/gateway/me') return json(res, 200, me(token))
-        if (method === 'GET' && p === '/api/gateway/dashboard') return json(res, 200, gatewayDashboard(token))
+        if (method === 'GET' && p === '/api/gateway/me') {
+          const sync = await prepareNadi(token, false)
+          const payload: any = me(token)
+          payload.integration = {
+            ...payload.integration,
+            sync: sync.skipped ? 'DISABLED' : sync.ok ? 'SYNCED' : 'UNAVAILABLE',
+            sync_error: sync.ok || sync.skipped ? null : sync.error || 'Nadi Admin unavailable',
+          }
+          return json(res, 200, payload)
+        }
+        if (method === 'GET' && p === '/api/gateway/dashboard') {
+          await prepareNadi(token, true)
+          return json(res, 200, gatewayDashboard(token))
+        }
 
-        // Strict partner-account discovery and connection requests.
+        // Strict, Nadi-Admin-backed account discovery and app approvals.
         if (method === 'GET' && p === '/api/gateway/available-accounts') {
+          await prepareNadi(token, true)
           return json(res, 200, availableAccounts(token))
         }
         if (method === 'GET' && p === '/api/gateway/connection-requests') {
+          await prepareNadi(token, true)
           return json(res, 200, listConnectionRequests(token))
         }
         if (method === 'POST' && p === '/api/gateway/connection-requests') {
-          return json(res, 201, requestConnection(token, body))
+          return json(res, 201, await requestConnectionIntegrated(token, body))
         }
         if (method === 'POST' && (params = match(p, /^\/api\/gateway\/connection-requests\/([^/]+)\/cancel$/))) {
-          return json(res, 200, cancelConnectionRequest(token, params[0]))
+          return json(res, 200, await cancelConnectionRequestIntegrated(token, params[0]))
         }
-        if (method === 'GET' && p === '/api/gateway/connections') return json(res, 200, listConnections(token))
+        if (method === 'GET' && p === '/api/gateway/connections') {
+          await prepareNadi(token, false)
+          return json(res, 200, listConnections(token))
+        }
         if (method === 'POST' && (params = match(p, /^\/api\/gateway\/connections\/([^/]+)\/disconnect$/))) {
-          return json(res, 200, disconnectIdentity(token, params[0]))
+          return json(res, 200, await disconnectIdentityIntegrated(token, params[0]))
         }
         // Explicitly disabled legacy entry points: no typing a phone, no demo accounts.
         if (method === 'POST' && p === '/api/gateway/identities/provision') {

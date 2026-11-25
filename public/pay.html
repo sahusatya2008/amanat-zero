@@ -191,6 +191,7 @@
     .brand { font-size: 13.5px }
     .brand small { font-size: 9px }
   }
+body.nadi-on [data-partner-web] { display:none !important }
 </style>
 </head>
 <body>
@@ -271,7 +272,7 @@
         <!-- sign in / quick register -->
         <div id="authPane" class="hidden">
           <div class="pay-head"><h1>Sign in to pay</h1><span class="step">Step 1 of 2</span></div>
-          <p class="sub">Sign in with the same phone registered on your SNSX Bank or Nadi Pay partner account.</p>
+          <p class="sub">Sign in with the same phone registered on your SNSX Bank or Nadi Pay account.</p>
 
           <div class="tabs">
             <button id="tabSignin" class="on">I have an account</button>
@@ -294,20 +295,20 @@
             <p class="tiny muted" style="margin-top:8px">Accounts start with ₹5,000 in sandbox credits. No real money and no KYC document required here.</p>
           </div>
 
-          <div class="note"><b>How matching works.</b> Amanat shows only partner accounts registered with your exact phone. You then send a connection request, and the partner app must accept it before this checkout can debit that account. No phone typing, no demo account, no auto-provisioning, no external app contact.</div>
+          <div class="note"><b>How matching works.</b> Amanat shows only accounts registered with your exact phone. You then send a connection request, and it must be approved in the SNSX Bank or Nadi Pay app before this checkout can debit that account. No phone typing, no demo account, no auto-provisioning, no forged acceptance.</div>
         </div>
 
-        <!-- choose a matching partner account -->
+        <!-- choose a matching SNSX / Nadi account -->
         <div id="identityPane" class="hidden">
-          <div class="pay-head"><h1>Choose a partner account</h1><span class="step">Step 2 of 2</span></div>
-          <p class="sub">Only SNSX Bank / Nadi Pay accounts registered with your exact Amanat phone are listed. The partner app must accept your request before you can pay.</p>
+          <div class="pay-head"><h1>Choose an account</h1><span class="step">Step 2 of 2</span></div>
+          <p class="sub">Only SNSX Bank / Nadi Pay accounts registered with your exact Amanat phone are listed. The request must be approved in the matching app before you can pay.</p>
 
           <div id="availableAccounts" class="list" style="margin-top:12px"></div>
           <div id="pendingNote" class="note hidden"></div>
           <div id="identityError" class="alert hidden"></div>
 
           <button class="btn ghost sm" id="refreshAccounts" style="width:100%;margin-top:8px">Re-check matching accounts</button>
-          <a class="btn ghost sm" id="openPartnerApp" href="/partner" target="_blank" style="width:100%;margin-top:8px">Open partner app</a>
+          <a class="btn ghost sm" id="openPartnerApp" href="/partner" target="_blank" style="width:100%;margin-top:8px" data-partner-web>Open partner app</a>
           <button class="btn ghost sm" id="backToPay" style="width:100%;margin-top:8px">Back</button>
         </div>
 
@@ -402,6 +403,17 @@ let me = null
 let selectedConnectionId = ''
 let busy = false
 let completed = false
+let nadiIntegration = false
+
+async function detectIntegration() {
+  try {
+    const health = await fetch('/health').then((response) => response.json())
+    nadiIntegration = /Nadi Admin/i.test(String(health.partner_integration || ''))
+  } catch {
+    nadiIntegration = false
+  }
+  document.body.classList.toggle('nadi-on', nadiIntegration)
+}
 
 const panes = ['loadingPane', 'fatalPane', 'authPane', 'identityPane', 'payPane', 'successPane']
 function show(pane) {
@@ -594,7 +606,9 @@ function prepareIdentityPane() {
   const pending = requests.filter((r) => r.status === 'PENDING')
   const box = $('availableAccounts')
   if (!accounts.length) {
-    box.innerHTML = `<div class="note"><b>No matching partner account found.</b><br/>Register this exact Amanat phone in the <a href="/partner" target="_blank">SNSX Bank / Nadi Pay partner app</a> first. Amanat never invents an account and never accepts a phone typed here.</div>`
+    box.innerHTML = nadiIntegration
+      ? `<div class="note"><b>No matching SNSX / Nadi account found.</b><br/>Nadi Admin has no active SNSX Bank or Nadi Pay account registered with this exact phone. Create the account in the matching Android app first. Amanat never invents an account and never accepts a phone typed here.</div>`
+      : `<div class="note"><b>No matching partner account found.</b><br/>Register this exact Amanat phone in the <a href="/partner" target="_blank">SNSX Bank / Nadi Pay partner app</a> first. Amanat never invents an account and never accepts a phone typed here.</div>`
   } else {
     box.innerHTML = accounts.map((account) => {
       const action = account.state === 'AVAILABLE'
@@ -604,7 +618,7 @@ function prepareIdentityPane() {
           : account.state === 'CONNECTED'
             ? `<button class="btn primary sm" data-use-connection="${esc(account.connection_id)}">Use this account</button>`
             : account.state === 'PENDING'
-              ? '<span class="pill wait">Waiting for partner app</span>'
+              ? '<span class="pill wait">Waiting for app approval</span>'
               : '<span class="pill bad">Another account is already connected</span>'
       const cls = account.state === 'CONNECTED' ? 'ok' : account.state === 'PENDING' ? 'wait' : account.state === 'REJECTED' ? 'bad' : 'info'
       return `<div class="account-item">
@@ -621,7 +635,7 @@ function prepareIdentityPane() {
   }
   $('pendingNote').classList.toggle('hidden', !pending.length)
   if (pending.length) {
-    $('pendingNote').innerHTML = `<b>${pending.length} request waiting for partner approval.</b><br/>Open the partner app for the matching account and accept the request. This page does not bypass that decision.`
+    $('pendingNote').innerHTML = `<b>${pending.length} request waiting for app approval.</b><br/>Open the ${nadiIntegration ? 'SNSX Bank or Nadi Pay app' : 'partner app'} for the matching account and accept the request. This page does not bypass that decision.`
   }
   document.querySelectorAll('[data-request-account]').forEach((button) => {
     button.onclick = async () => {
@@ -632,7 +646,7 @@ function prepareIdentityPane() {
           method: 'POST',
           body: JSON.stringify({ external_id: button.dataset.requestAccount }),
         })
-        toast('Request sent to the partner app')
+        toast('Request sent — approve it in the ' + (nadiIntegration ? 'SNSX Bank or Nadi Pay app' : 'partner app'))
         await refreshSession()
       } catch (error) {
         $('identityError').classList.remove('hidden')
@@ -784,7 +798,7 @@ if (!slug) {
   show('fatalPane')
   $('fatalMessage').textContent = 'No payment link was provided.'
 } else {
-  loadLink()
+  detectIntegration().then(loadLink)
 }
 </script>
 </body>

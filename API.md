@@ -1,8 +1,9 @@
 # SNSX Fin System · Amanat Pay Gateway — sandbox API
 
 > Sandbox only. No real money. All rail references start with `SANDBOX-`.
-> The product surfaces are local and closed-loop; no external bank, UPI or
-> partner app is contacted.
+> With `NADI_INTEGRATION_URL` + `NADI_INTEGRATION_KEY` set, account records and
+> app approvals come from the local Nadi Admin dev instance and the SNSX Bank /
+> Nadi Pay Android apps. Payouts remain local Amanat ledger entries.
 
 Base URL: `http://127.0.0.1:8811` (configurable with `AMANAT_PORT`).
 
@@ -121,7 +122,42 @@ User token header: `x-gateway-token`.
 | `POST` | `/api/gateway/identities/provision` | **Disabled** — HTTP `410`, `PHONE_ENTRY_DISABLED` |
 | `POST` | `/api/gateway/connect` | **Disabled** — HTTP `410`, `PHONE_ENTRY_DISABLED`. `/api/gateway/demo-identities` is removed (`404`). |
 
-## Partner app bridge
+## Nadi Admin integration
+
+Enabled only when both `NADI_INTEGRATION_URL` and `NADI_INTEGRATION_KEY` are
+present. The key is sent as `x-amanat-key` on server-to-server calls and must
+never be committed. Identity routes sync Nadi first and fail closed (`503`) if
+the registry is unreachable.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/gateway/me` | Includes `integration` mode and sync status; mirrors accounts/request state before responding |
+| `GET` | `/api/gateway/available-accounts` | Only `NADI_ADMIN` accounts with matching final-ten-digit phone |
+| `POST` | `/api/gateway/connection-requests` | Creates the request in Nadi Admin, addressed to the SNSX Bank / Nadi Pay app only |
+| `POST` | `/api/gateway/connection-requests/:id/cancel` | Cancels the app-side request first, then the local request |
+| `POST` | `/api/gateway/connections/:id/disconnect` | Revokes the app-side link first, then disconnects locally |
+
+On the Nadi Admin side (separate service, key-protected):
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/amanat/integration/health` | Registry health and counters |
+| `GET` | `/api/amanat/integration/accounts?phone=…` | Active SNSX Bank accounts and Nadi wallet for the final ten phone digits |
+| `POST` | `/api/amanat/integration/link-requests` | Create an idempotent request for the owning Android app |
+| `GET` | `/api/amanat/integration/link-requests?amanatUserId=…` | Amanat's view of request/link status |
+| `POST` | `/api/amanat/integration/link-requests/:id/cancel` | Amanat cancellation |
+| `POST` | `/api/amanat/integration/link-requests/:id/revoke` | Amanat revocation |
+| `GET` | `/api/amanat/requests?provider=…` | Android app queue, authenticated by Nadi session |
+| `POST` | `/api/amanat/requests/:id/decide` | Android app accepts/rejects; only the account holder may decide |
+| `POST` | `/api/amanat/requests/:id/revoke` | Android app revokes its link |
+
+There is no web approval endpoint in this mode.
+
+## Partner app bridge (test/fallback only)
+
+When integration is disabled, the local bridge below still works for tests.
+While integration is enabled, `/partner` and every `/api/partner/*` route return
+HTTP `410 PARTNER_WEB_RETIRED`.
 
 Partner accounts are local registrations in the sandbox SNSX/Nadi bridge. They
 are not a live bank integration and are not bank-verified identities.
