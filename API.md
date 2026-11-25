@@ -1,0 +1,107 @@
+# Amanat Zero — sandbox API
+
+> Sandbox only. No real money. All rail references start with `SANDBOX-`.
+
+Base URL: `http://127.0.0.1:8811` (configurable with `AMANAT_PORT`).
+
+## Conventions
+
+- JSON request/response bodies.
+- Admin endpoints require header `x-admin-token` (default `sandbox-admin`) or `?token=`.
+- Errors: `{ "error": { "code": "BAD_SIGNATURE", "message": "..." } }`.
+- Every signed object uses **canonical JSON** (recursive key sort) with a domain
+  prefix: `DOMAIN + ':' + canonical(fields)`.
+- `id = sha256(domainPayload)`; `sig = base64(Ed25519 sign(domainPayload))`.
+
+## Endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Status, sandbox flag, chain validity |
+| `GET` | `/api/meta` | Name, fee policy, rail list |
+| `GET` | `/api/rails` | Rail metadata, including UPI `fee_paise: 0` |
+| `POST` | `/api/demo/run` | Full signed journey with fresh keys |
+| `POST` | `/api/principals` | Register `{id, type, public_key, trust_domain?}` |
+| `GET` | `/api/principals/:id` | Principal detail |
+| `POST` | `/api/mandates` | Create a signed root mandate |
+| `GET` | `/api/mandates` | List mandates |
+| `GET` | `/api/mandates/:id` | Mandate detail with parsed object |
+| `POST` | `/api/mandates/:id/children` | Create signed child mandate |
+| `POST` | `/api/mandates/:id/suspend` | Suspend (`{actor}`) |
+| `POST` | `/api/mandates/:id/resume` | Resume (`{actor}`) |
+| `POST` | `/api/mandates/:id/revoke` | Signed revocation |
+| `POST` | `/api/attestations` | Register signed attestation |
+| `GET` | `/api/attestations/:id` | Attestation detail |
+| `POST` | `/api/charges` | Signed charge attempt |
+| `GET` | `/api/charges/:id` | Decision, lock, settlement, receipt |
+| `GET` | `/api/locks/:id` | Lock detail |
+| `POST` | `/api/locks/:id/release` | Release active lock |
+| `POST` | `/api/locks/:id/cancel` | Cancel active lock |
+| `GET` | `/api/settlements/:id` | Settlement detail |
+| `GET` | `/api/receipts` | Receipt list |
+| `GET` | `/api/receipts/:id/verify` | Verify server signature on receipt |
+| `POST` | `/api/receipts/:id/disclose` | `{reveal: string[], holder: string}` |
+| `GET` | `/api/disclosures` | Disclosure list |
+| `GET` | `/api/disclosures/:id/verify` | Verify signature, Merkle paths, receipt binding |
+| `GET` | `/api/consent-events?limit=` | Hash-chained consent ledger |
+| `GET` | `/api/admin/overview` | Counters and totals |
+| `GET` | `/api/admin/mandates` | Admin mandate list |
+| `GET` | `/api/admin/charges` | Admin charge list |
+| `GET` | `/api/admin/locks` | Admin lock list |
+| `GET` | `/api/admin/attestations` | Admin attestation list |
+| `GET` | `/api/admin/receipts` | Admin receipt list |
+| `GET` | `/api/admin/disclosures` | Admin disclosure list |
+| `GET` | `/api/admin/consent-ledger` | Full consent chain |
+| `GET` | `/api/admin/audit` | Full audit chain |
+| `GET` | `/api/admin/chains` | Verify both hash chains |
+| `GET` | `/api/admin/export/:type` | CSV: `mandates`, `charges`, `receipts`, `audit` |
+| `POST` | `/api/admin/override` | Records dual-control approvals; moves no funds |
+
+## Signed payload fields
+
+**Mandate** (`AMANAT-MANDATE-v1`): `v, kind, payer, agent_id, parent_id,
+payee_scope, per_txn_cap_paise, total_cap_paise, valid_until, conditions,
+delegable, version, nonce, created_at`. `id` and `sig` are sent alongside but
+excluded from the signed fields.
+
+**Child mandate**: same fields, with `parent_id` and `agent_id` set. The server
+enforces the intersection of parent and child caps, scope, expiry and conditions.
+
+**Attestation** (`AMANAT-ATTEST-v1`): `v, kind, attestor_id, claim_type,
+subject_ref, payload, created_at, nonce`.
+
+**Charge** (`AMANAT-CHARGE-v1`): `mandate_id, amount_paise, payee, rail,
+invoice_hash, nonce, idempotency_key`. Signed by the payer for a root mandate or
+by the agent for a child mandate.
+
+**Revocation** (`AMANAT-REVOKE-v1`): `mandate_id, nonce, created_at, revoked_by`.
+
+## Condition types
+
+| Type | Behaviour |
+| --- | --- |
+| `invoice_hash_match` | Signed attestation payload `hash` must equal `invoice_hash` |
+| `delivery_confirmation` | Attestation `subject_ref` must equal `invoice_hash` |
+| `attestation_required` | A signed attestation of `claim_type` must be supplied |
+| `min_amount` | Charge amount must be at least `min_paise` |
+| `payee_allowlist` | Payee must appear in `allowed` |
+| `time_window` | `now` must fall between `start_ms` and `end_ms` |
+| `geo_fence` | Attestation payload `lat/lng` must be within `radius_m` of condition `lat/lng` |
+
+## Selective disclosure
+
+Receipt fields are committed to a Merkle root. A disclosure reveals chosen
+fields with their sibling paths, signed by the platform. Verification checks:
+
+1. the platform signature on the disclosure statement,
+2. each revealed field's Merkle path against `commitment_root`,
+3. that `commitment_root` equals the root recomputed from the original receipt.
+
+A verifier learns only the disclosed fields — for example, that payment used
+UPI — without seeing the amount or counterparty.
+
+## Browser signing
+
+`public/admin.html` generates Ed25519 keys with WebCrypto, exports SPKI/PKCS8
+base64, and signs the same canonical payloads. The test suite proves a
+browser-generated mandate, attestation and charge are accepted by the server.

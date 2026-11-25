@@ -1,0 +1,12 @@
+{
+  "name": "amanat-zero-sandbox",
+  "version": "0.1.0-sandbox",
+  "private": true,
+  "type": "module",
+  "description": "Amanat Zero — signed mandate gateway sandbox. No real money.",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "test": "tsx --test tests/*.test.ts"
+  }
+}

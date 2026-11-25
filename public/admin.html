@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Amanat Zero — Sandbox Console</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1020; --panel:#141b30; --line:#273252; --ok:#43e6a0; --warn:#ffcc66; --text:#e8edf8; --muted:#95a3c4; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:24px }
+  h1 { margin:0 0 4px; font-size:22px }
+  h2 { font-size:14px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em }
+  h3 { font-size:15px; margin:0 0 8px; color:var(--ok) }
+  .sub { color:var(--muted); margin-bottom:18px }
+  .warn { background:#3a2a0b; border:1px solid #7a5a16; color:var(--warn); padding:10px 14px; border-radius:8px; margin-bottom:18px }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:18px }
+  input,select,textarea { background:#0b1226; border:1px solid var(--line); color:var(--text); padding:8px 10px; border-radius:6px; font:inherit }
+  textarea { width:100%; min-height:70px; resize:vertical }
+  button { background:#22315a; border:1px solid #3a4d80; color:var(--text); padding:8px 12px; border-radius:6px; cursor:pointer }
+  button:hover { background:#2c3f72 }
+  button.primary { background:#1d6b50; border-color:#2b9a72 }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; min-height:120px }
+  .field { display:flex; flex-direction:column; gap:4px; margin-bottom:8px }
+  .field label { color:var(--muted); font-size:12px }
+  .row { display:flex; gap:8px; flex-wrap:wrap }
+  .row > * { flex:1 1 140px }
+  pre { margin:0; white-space:pre-wrap; word-break:break-word; max-height:300px; overflow:auto; font-size:12px }
+  a { color:#8fb6ff }
+  .hint { color:var(--muted); font-size:12px }
+</style>
+</head>
+<body>
+  <h1>Amanat Zero — Sandbox Console</h1>
+  <div class="sub">Pay with rules, not just a tap. · Signed mandates, conditional escrow, agent authority, portable receipts.</div>
+  <div class="warn">SANDBOX ONLY — no real money, no UPI, no bank. Rail references start with <b>SANDBOX-</b>. Demo admin token: <code>sandbox-admin</code> (change with <code>AMANAT_ADMIN_TOKEN</code>).</div>
+
+  <div class="bar">
+    <input id="token" type="password" placeholder="admin token" value="sandbox-admin" />
+    <button class="primary" id="refresh">Refresh all</button>
+    <button id="demo">Run full demo journey</button>
+    <button id="chains">Verify hash chains</button>
+    <span id="status" class="sub"></span>
+  </div>
+  <div class="bar" id="exports">
+    <span class="sub">Exports:</span>
+    <a href="/api/admin/export/mandates">mandates.csv</a>
+    <a href="/api/admin/export/charges">charges.csv</a>
+    <a href="/api/admin/export/receipts">receipts.csv</a>
+    <a href="/api/admin/export/audit">audit.csv</a>
+  </div>
+
+  <h2>Workbench — keys and signing happen in your browser</h2>
+  <div class="grid">
+    <div class="panel">
+      <h3>1. Generate &amp; register a key</h3>
+      <div class="row">
+        <select id="role">
+          <option value="payer">payer</option>
+          <option value="agent">agent</option>
+          <option value="payee">payee</option>
+          <option value="attestor">attestor</option>
+        </select>
+        <button id="genkey">Generate &amp; register</button>
+      </div>
+      <div class="field"><label>Principal id</label><input id="principalId" placeholder="generated id" /></div>
+      <div class="field"><label>Public key (SPKI base64)</label><textarea id="pubKey" readonly></textarea></div>
+      <div class="field"><label>Private key (PKCS8 base64) — sandbox only, never use in production</label><textarea id="privKey" readonly></textarea></div>
+      <div class="hint" id="walletStatus">Keys stay in this page. Nothing is sent to the server except the public key.</div>
+    </div>
+
+    <div class="panel">
+      <h3>2. Create a signed mandate</h3>
+      <div class="field"><label>Payer (registered key)</label><select id="mPayer"></select></div>
+      <div class="row">
+        <select id="mScopeType">
+          <option value="any">scope: any payee</option>
+          <option value="category">scope: category</option>
+          <option value="specific">scope: specific payee</option>
+        </select>
+        <input id="mScopeValue" placeholder="scope value (e.g. gig)" />
+      </div>
+      <div class="row">
+        <input id="mPerTxn" type="number" min="1" value="5000" placeholder="per-txn ₹" />
+        <input id="mTotal" type="number" min="1" value="20000" placeholder="total ₹" />
+        <input id="mHours" type="number" min="1" value="24" placeholder="valid hours" />
+      </div>
+      <div class="field"><label>Conditions JSON (array)</label><textarea id="mConditions">[]</textarea></div>
+      <div class="row">
+        <label class="hint"><input id="mDelegable" type="checkbox" /> delegable</label>
+        <select id="mAgent"><option value="">no agent</option></select>
+        <button id="createMandate">Sign &amp; create</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>3. Sign an attestation</h3>
+      <div class="field"><label>Attestor (registered key)</label><select id="aAttestor"></select></div>
+      <div class="row">
+        <input id="aClaimType" placeholder="claim_type" value="delivery_confirmation" />
+        <input id="aSubject" placeholder="subject_ref / invoice hash" />
+      </div>
+      <div class="field"><label>Payload JSON</label><textarea id="aPayload">{"status":"DELIVERED"}</textarea></div>
+      <button id="createAttestation">Sign &amp; register</button>
+    </div>
+
+    <div class="panel">
+      <h3>4. Attempt a charge</h3>
+      <div class="field"><label>Mandate id</label><input id="cMandate" placeholder="paste mandate id" /></div>
+      <div class="row">
+        <select id="cCaller"><option value="payer">caller: payer</option><option value="agent">caller: agent</option></select>
+        <input id="cPayee" placeholder="payee" value="gig:worker" />
+        <input id="cAmount" type="number" min="1" value="1500" placeholder="amount ₹" />
+      </div>
+      <div class="row">
+        <select id="cRail"><option value="upi">upi (0 fee)</option><option value="card">card</option><option value="netbanking">netbanking</option><option value="wallet">wallet</option></select>
+        <input id="cInvoice" placeholder="invoice hash / subject" />
+      </div>
+      <div class="field"><label>Attestation ids (comma separated)</label><input id="cAttestations" /></div>
+      <label class="hint"><input id="cHold" type="checkbox" /> hold lock (release manually later)</label>
+      <div class="field"><label>Lock id to release (optional)</label><input id="cReleaseLock" placeholder="lck_…" /></div>
+      <button id="attemptCharge">Sign &amp; attempt</button>
+      <button id="releaseLock">Release lock</button>
+    </div>
+
+    <div class="panel">
+      <h3>5. Selective receipt disclosure</h3>
+      <div class="field"><label>Receipt id</label><input id="dReceipt" placeholder="paste receipt id" /></div>
+      <div class="row">
+        <input id="dReveal" value="rail,created_at" placeholder="fields to reveal (comma separated)" />
+        <input id="dHolder" value="verifier" placeholder="holder" />
+      </div>
+      <button id="createDisclosure">Create &amp; verify disclosure</button>
+    </div>
+
+    <div class="panel"><h2>Result</h2><pre id="workResult">Use the workbench above.</pre></div>
+  </div>
+
+  <h2>Operator view</h2>
+  <div class="grid">
+    <div class="panel"><h2>Overview</h2><pre id="overview">—</pre></div>
+    <div class="panel"><h2>Rails &amp; fees</h2><pre id="rails">—</pre></div>
+    <div class="panel"><h2>Mandates</h2><pre id="mandates">—</pre></div>
+    <div class="panel"><h2>Charges</h2><pre id="charges">—</pre></div>
+    <div class="panel"><h2>Escrow locks</h2><pre id="locks">—</pre></div>
+    <div class="panel"><h2>Receipts</h2><pre id="receipts">—</pre></div>
+    <div class="panel"><h2>Disclosures</h2><pre id="disclosures">—</pre></div>
+    <div class="panel"><h2>Consent ledger (latest)</h2><pre id="consent">—</pre></div>
+    <div class="panel"><h2>Audit log (latest)</h2><pre id="audit">—</pre></div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const token = () => $('token').value.trim()
+const status = (msg) => { $('status').textContent = msg }
+const work = (value) => $('workResult').textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
+const enc = new TextEncoder()
+const DOMAIN = {
+  mandate: 'AMANAT-MANDATE-v1', attestation: 'AMANAT-ATTEST-v1', revocation: 'AMANAT-REVOKE-v1',
+  receipt: 'AMANAT-RECEIPT-v1', disclosure: 'AMANAT-DISCLOSURE-v1', charge: 'AMANAT-CHARGE-v1'
+}
+const wallet = { payer: null, agent: null, payee: null, attestor: null }
+
+function canonical(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
+  const sorted = {}
+  Object.keys(value).sort().forEach((key) => { if (value[key] !== undefined) sorted[key] = value[key] })
+  return '{' + Object.keys(sorted).map((key) => JSON.stringify(key) + ':' + canonical(sorted[key])).join(',') + '}'
+}
+const payload = (domain, fields) => domain + ':' + canonical(fields)
+const toB64 = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)))
+const fromB64 = (text) => {
+  const binary = atob(text), bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes.buffer
+}
+async function sha256hex(text) {
+  const digest = await crypto.subtle.digest('SHA-256', enc.encode(text))
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+async function hashId(domain, fields) { return sha256hex(payload(domain, fields)) }
+async function sign(domain, fields, privateKeyB64) {
+  const key = await crypto.subtle.importKey('pkcs8', fromB64(privateKeyB64), { name: 'Ed25519' }, false, ['sign'])
+  const signature = await crypto.subtle.sign('Ed25519', key, enc.encode(payload(domain, fields)))
+  return toB64(signature)
+}
+const parseJson = (text, fallback) => { try { return JSON.parse(text) } catch { return fallback } }
+const commaList = (text) => text.split(',').map((s) => s.trim()).filter(Boolean)
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { 'content-type': 'application/json', 'x-admin-token': token(), ...(options.headers || {}) },
+  })
+  const body = await response.json()
+  if (!response.ok) throw new Error(body.error?.message || `HTTP ${response.status}`)
+  return body
+}
+const show = (id, value) => $(id).textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
+const short = (value, n = 14) => value ? String(value).slice(0, n) + '…' : '—'
+
+async function refresh() {
+  status('refreshing…')
+  try {
+    const [overview, rails, mandates, charges, locks, receipts, disclosures, consent, audit] = await Promise.all([
+      api('/api/admin/overview'), api('/api/rails'), api('/api/admin/mandates'),
+      api('/api/admin/charges'), api('/api/admin/locks'), api('/api/admin/receipts'),
+      api('/api/admin/disclosures'), api('/api/admin/consent-ledger?limit=15'), api('/api/admin/audit?limit=15'),
+    ])
+    show('overview', Object.entries(overview).map(([k, v]) => `${k}: ${v}`).join('\n'))
+    show('rails', rails.map(r => `${r.id.padEnd(11)} fee=${String(r.fee_paise).padStart(4)}p zero_fee=${r.zero_fee} real=${r.real}`).join('\n'))
+    show('mandates', mandates.map(m => `${short(m.id,18)} ${m.state.padEnd(9)} agent=${m.agent_id ? short(m.agent_id,12) : '—'}`).join('\n') || 'none')
+    show('charges', charges.map(c => `${short(c.id,18)} ${c.state.padEnd(10)} ${String(c.amount_paise/100).padStart(7)}₹ rail=${c.rail} fee=${c.fee_paise}p`).join('\n') || 'none')
+    show('locks', locks.map(l => `${short(l.id,18)} ${l.state.padEnd(10)} partner=${short(l.partner_ref,26)}`).join('\n') || 'none')
+    show('receipts', receipts.map(r => `${short(r.id,18)} ${String(r.amount_paise/100).padStart(7)}₹ fee=${r.fee_paise}p rail=${r.rail}`).join('\n') || 'none')
+    show('disclosures', disclosures.map(d => `${short(d.id,18)} receipt=${short(d.receipt_id,14)} holder=${d.holder}`).join('\n') || 'none')
+    show('consent', consent.map(e => `#${e.seq} ${e.action} → ${short(e.target,16)} @ ${new Date(e.ts).toLocaleTimeString()}`).join('\n') || 'none')
+    show('audit', audit.map(e => `#${e.seq} ${e.action} → ${short(e.target,16)} @ ${new Date(e.ts).toLocaleTimeString()}`).join('\n') || 'none')
+    status('ready')
+  } catch (error) { status('error: ' + error.message) }
+}
+
+function refreshWalletSelects() {
+  const specs = [
+    ['mPayer', ['payer']],
+    ['mAgent', ['agent']],
+    ['aAttestor', ['attestor']],
+    ['cCaller', ['payer', 'agent']],
+  ]
+  for (const [selectId, roles] of specs) {
+    const select = $(selectId)
+    const keep = select.value
+    select.innerHTML = ''
+    const entries = roles.filter((role) => wallet[role]).map((role) => [role, wallet[role]])
+    if (!entries.length) {
+      const option = document.createElement('option'); option.value = ''; option.textContent = 'no key generated yet'; select.appendChild(option)
+    }
+    for (const [name, entry] of entries) {
+      const option = document.createElement('option'); option.value = name
+      option.textContent = `${name} (${entry.id})`; select.appendChild(option)
+    }
+    if (entries.some(([name]) => name === keep)) select.value = keep
+  }
+}
+
+$('refresh').onclick = refresh
+$('chains').onclick = async () => {
+  try { const result = await api('/api/admin/chains'); work(result); status(result.ok ? 'chains valid' : 'CHAIN FAILURE') }
+  catch (error) { status('error: ' + error.message) }
+}
+$('demo').onclick = async () => {
+  status('running demo…')
+  try {
+    const result = await api('/api/demo/run', { method: 'POST', body: '{}' })
+    work({
+      demo_id: result.demo_id, charge_state: result.charge_state, lock_state: result.lock_state,
+      rail_ref: result.settlement_rail_ref, fee_paise: result.fee_paise,
+      receipt_verified: result.receipt_verified, post_revocation_decision: result.post_revocation_decision,
+      chains_ok: result.chains.ok, receipt_id: result.receipt_id,
+    })
+    status('demo complete')
+    await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('genkey').onclick = async () => {
+  try {
+    const role = $('role').value
+    const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])
+    const pub = toB64(await crypto.subtle.exportKey('spki', pair.publicKey))
+    const priv = toB64(await crypto.subtle.exportKey('pkcs8', pair.privateKey))
+    const id = `${role}_${crypto.randomUUID().slice(0, 8)}`
+    await api('/api/principals', {
+      method: 'POST',
+      body: JSON.stringify({ id, type: role, public_key: pub, ...(role === 'attestor' ? { trust_domain: 'browser' } : {}) }),
+    })
+    wallet[role] = { id, pub, priv }
+    $('principalId').value = id
+    $('pubKey').value = pub
+    $('privKey').value = priv
+    $('walletStatus').textContent = `${role} key registered. Private key is shown once and kept only in this page.`
+    refreshWalletSelects()
+    work({ role, id, public_key_fingerprint: (await sha256hex(pub)).slice(0, 16) })
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('createMandate').onclick = async () => {
+  try {
+    const role = $('mPayer').value, key = wallet[role]
+    if (!key) throw new Error('generate a payer key first')
+    const fields = {
+      v: 1, kind: 'amanat-mandate', payer: key.id,
+      agent_id: $('mAgent').value || null, parent_id: null,
+      payee_scope: { type: $('mScopeType').value, value: $('mScopeValue').value || null },
+      per_txn_cap_paise: Math.round(Number($('mPerTxn').value) * 100),
+      total_cap_paise: Math.round(Number($('mTotal').value) * 100),
+      valid_until: Date.now() + Number($('mHours').value) * 3600_000,
+      conditions: parseJson($('mConditions').value, []),
+      delegable: $('mDelegable').checked, version: 1,
+      nonce: crypto.randomUUID(), created_at: Date.now(),
+    }
+    const signed = { ...fields, id: await hashId(DOMAIN.mandate, fields), sig: await sign(DOMAIN.mandate, fields, key.priv) }
+    const result = await api('/api/mandates', { method: 'POST', body: JSON.stringify(signed) })
+    work(result); $('cMandate').value = result.id; await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('createAttestation').onclick = async () => {
+  try {
+    const role = $('aAttestor').value, key = wallet[role]
+    if (!key) throw new Error('generate an attestor key first')
+    const fields = {
+      v: 1, kind: 'amanat-attestation', attestor_id: key.id,
+      claim_type: $('aClaimType').value, subject_ref: $('aSubject').value,
+      payload: parseJson($('aPayload').value, {}), created_at: Date.now(), nonce: crypto.randomUUID(),
+    }
+    const signed = { ...fields, id: await hashId(DOMAIN.attestation, fields), sig: await sign(DOMAIN.attestation, fields, key.priv) }
+    const result = await api('/api/attestations', { method: 'POST', body: JSON.stringify(signed) })
+    work(result)
+    $('cAttestations').value = [$('cAttestations').value, result.id].filter(Boolean).join(', ')
+    $('cInvoice').value = $('cInvoice').value || result.subject_ref
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('attemptCharge').onclick = async () => {
+  try {
+    const role = $('cCaller').value, key = wallet[role]
+    if (!key) throw new Error('generate the caller key first')
+    const fields = {
+      mandate_id: $('cMandate').value,
+      amount_paise: Math.round(Number($('cAmount').value) * 100),
+      payee: $('cPayee').value, rail: $('cRail').value,
+      invoice_hash: $('cInvoice').value || null,
+      nonce: crypto.randomUUID(), idempotency_key: crypto.randomUUID(),
+    }
+    const body = {
+      ...fields, attestation_ids: commaList($('cAttestations').value), hold: $('cHold').checked,
+      caller: key.id, caller_sig: await sign(DOMAIN.charge, fields, key.priv),
+    }
+    const result = await api('/api/charges', { method: 'POST', body: JSON.stringify(body) })
+    work(result)
+    if (result.lock) $('cReleaseLock').value = result.lock.id
+    if (result.receipt) $('dReceipt').value = result.receipt.id
+    await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('releaseLock').onclick = async () => {
+  try {
+    const result = await api(`/api/locks/${$('cReleaseLock').value}/release`, { method: 'POST', body: JSON.stringify({ reason: 'released from console' }) })
+    work(result); if (result.receipt) $('dReceipt').value = result.receipt.id; await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+$('createDisclosure').onclick = async () => {
+  try {
+    const created = await api(`/api/receipts/${$('dReceipt').value}/disclose`, {
+      method: 'POST',
+      body: JSON.stringify({ reveal: commaList($('dReveal').value), holder: $('dHolder').value }),
+    })
+    const verified = await api(`/api/disclosures/${created.id}/verify`)
+    work({ created, verified }); await refresh()
+  } catch (error) { status('error: ' + error.message); work(error.message) }
+}
+
+document.querySelectorAll('#exports a').forEach(a => a.addEventListener('click', () => {
+  const url = new URL(a.href, window.location.origin)
+  a.href = url.toString() + (url.search ? '&' : '?') + 'token=' + encodeURIComponent(token())
+}))
+refreshWalletSelects()
+refresh()
+</script>
+</body>
+</html>
