@@ -27,7 +27,10 @@ import {
   withdrawPrivacyConsent,
 } from './privacy.ts'
 import {
+  acceptPartnerRequest,
   archiveProduct,
+  availableAccounts,
+  cancelConnectionRequest,
   closeLink,
   connectIdentity,
   createApiKey,
@@ -35,11 +38,13 @@ import {
   createPaymentLink as createLink,
   createProduct,
   createWebhook,
-  demoIdentities,
   disconnectIdentity,
   duplicateLink,
   exportPaymentsCsv,
   gatewayAdmin,
+  gatewayAdminAction,
+  gatewayAdminBalances,
+  gatewayAdminUser,
   gatewayDashboard,
   gatewayOverview,
   getCustomer,
@@ -49,6 +54,7 @@ import {
   getProductPhoto,
   ledgerFor,
   listApiKeys,
+  listConnectionRequests,
   listConnections,
   listCustomers,
   listLinks,
@@ -57,13 +63,19 @@ import {
   listProducts,
   listWebhookDeliveries,
   listWebhooks,
+  loginPartnerAccount,
   loginUser,
+  logoutPartnerAccount,
   me,
   merchantAnalytics,
+  partnerMe,
   payLink,
   provisionIdentity,
   refundPayment,
+  registerPartnerAccount,
   registerUser,
+  rejectPartnerRequest,
+  requestConnection,
   requestPayout,
   revokeApiKey,
   simulateWebhook,
@@ -129,6 +141,14 @@ function gatewayToken(req: http.IncomingMessage, url: URL) {
   return token
 }
 
+function partnerToken(req: http.IncomingMessage, url: URL) {
+  const token = req.headers['x-partner-token'] ?? url.searchParams.get('partner_token')
+  if (!token || typeof token !== 'string') {
+    throw new core.AppError('partner app token required — register or login in the partner app', 401, 'UNAUTHORIZED')
+  }
+  return token
+}
+
 function match(pathname: string, pattern: RegExp): string[] | null {
   const result = pattern.exec(pathname)
   return result ? result.slice(1) : null
@@ -138,6 +158,7 @@ export function createServer() {
   const consoleHtml = readFileSync(path.join(process.cwd(), 'public', 'admin.html'))
   const gatewayHtml = readFileSync(path.join(process.cwd(), 'public', 'gateway.html'))
   const payHtml = readFileSync(path.join(process.cwd(), 'public', 'pay.html'))
+  const partnerHtml = readFileSync(path.join(process.cwd(), 'public', 'partner.html'))
   const landingHtml = readFileSync(path.join(process.cwd(), 'public', 'landing.html'))
   return http.createServer(async (req, res) => {
     try {
@@ -155,24 +176,29 @@ export function createServer() {
       if (method === 'GET' && p === '/gateway') {
         return text(res, 200, gatewayHtml.toString('utf8'), 'text/html; charset=utf-8')
       }
+      if (method === 'GET' && p === '/partner') {
+        return text(res, 200, partnerHtml.toString('utf8'), 'text/html; charset=utf-8')
+      }
       if (method === 'GET' && (params = match(p, /^\/pay\/([^/]+)$/))) {
         return text(res, 200, payHtml.toString('utf8'), 'text/html; charset=utf-8')
       }
       if (method === 'GET' && p === '/health') {
         return json(res, 200, {
           status: 'ok',
-          project: 'Amanat Zero',
+          project: 'SNSX Fin System · Amanat Pay Gateway',
           sandbox: true,
           real_money: false,
+          partner_integration: 'local closed-loop bridge',
           chains: core.verifyChains().ok,
         })
       }
       if (method === 'GET' && p === '/api/meta') {
         return json(res, 200, {
-          name: 'Amanat Zero',
-          tagline: 'Pay with rules, not just a tap.',
+          name: 'SNSX Fin System · Amanat Pay Gateway',
+          tagline: 'Payments with rules, not just a tap.',
           phase: 'sandbox',
           real_money: false,
+          identity_model: 'same-phone partner account + partner-app acceptance',
           fee_policy: '0% Amanat platform fee on UPI; partner/rail MDR shown separately when live',
           rails: core.rails(),
           admin_token_env: 'AMANAT_ADMIN_TOKEN',
@@ -204,24 +230,51 @@ export function createServer() {
       if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)\/verify$/))) {
         return json(res, 200, verifyLink(params[0]))
       }
-      if (method === 'GET' && p === '/api/gateway/demo-identities') return json(res, 200, demoIdentities())
       if (method === 'POST' && p === '/api/gateway/register') return json(res, 201, registerUser(body))
       if (method === 'POST' && p === '/api/gateway/login') return json(res, 200, loginUser(body))
+
+      /* ---------------- Partner app: SNSX Bank / Nadi Pay side ---------------- */
+      if (method === 'POST' && p === '/api/partner/register') return json(res, 201, registerPartnerAccount(body))
+      if (method === 'POST' && p === '/api/partner/login') return json(res, 200, loginPartnerAccount(body))
+      if (p.startsWith('/api/partner/')) {
+        const token = partnerToken(req, url)
+        if (method === 'GET' && p === '/api/partner/me') return json(res, 200, partnerMe(token))
+        if (method === 'POST' && p === '/api/partner/logout') return json(res, 200, logoutPartnerAccount(token))
+        if (method === 'POST' && (params = match(p, /^\/api\/partner\/requests\/([^/]+)\/accept$/))) {
+          return json(res, 200, acceptPartnerRequest(token, params[0]))
+        }
+        if (method === 'POST' && (params = match(p, /^\/api\/partner\/requests\/([^/]+)\/reject$/))) {
+          return json(res, 200, rejectPartnerRequest(token, params[0], body.reason || 'rejected in partner app'))
+        }
+      }
 
       if (p.startsWith('/api/gateway/')) {
         const token = gatewayToken(req, url)
         if (method === 'GET' && p === '/api/gateway/me') return json(res, 200, me(token))
         if (method === 'GET' && p === '/api/gateway/dashboard') return json(res, 200, gatewayDashboard(token))
 
-        // Identity registry: any phone can be added to the local sandbox.
-        if (method === 'POST' && p === '/api/gateway/identities/provision') {
-          return json(res, 201, provisionIdentity(token, body))
+        // Strict partner-account discovery and connection requests.
+        if (method === 'GET' && p === '/api/gateway/available-accounts') {
+          return json(res, 200, availableAccounts(token))
+        }
+        if (method === 'GET' && p === '/api/gateway/connection-requests') {
+          return json(res, 200, listConnectionRequests(token))
+        }
+        if (method === 'POST' && p === '/api/gateway/connection-requests') {
+          return json(res, 201, requestConnection(token, body))
+        }
+        if (method === 'POST' && (params = match(p, /^\/api\/gateway\/connection-requests\/([^/]+)\/cancel$/))) {
+          return json(res, 200, cancelConnectionRequest(token, params[0]))
         }
         if (method === 'GET' && p === '/api/gateway/connections') return json(res, 200, listConnections(token))
-        if (method === 'POST' && p === '/api/gateway/connect') return json(res, 201, connectIdentity(token, body))
         if (method === 'POST' && (params = match(p, /^\/api\/gateway\/connections\/([^/]+)\/disconnect$/))) {
           return json(res, 200, disconnectIdentity(token, params[0]))
         }
+        // Explicitly disabled legacy entry points: no typing a phone, no demo accounts.
+        if (method === 'POST' && p === '/api/gateway/identities/provision') {
+          return json(res, 410, provisionIdentity(token, body))
+        }
+        if (method === 'POST' && p === '/api/gateway/connect') return json(res, 410, connectIdentity(token, body))
 
         // Wallet
         if (method === 'POST' && p === '/api/gateway/topup') return json(res, 200, topup(token, body))
@@ -407,8 +460,26 @@ export function createServer() {
         requireAdmin(req, url)
         if (method === 'GET' && p === '/api/admin/overview') return json(res, 200, core.overview())
         if (method === 'GET' && p === '/api/admin/gateway/overview') return json(res, 200, gatewayOverview())
-        if (method === 'GET' && (params = match(p, /^\/api\/admin\/gateway\/(users|connections|identities|products|customers|links|payments|settlements|payouts|api-keys|webhooks|events)$/))) {
+        if (
+          method === 'GET' &&
+          (params = match(
+            p,
+            /^\/api\/admin\/gateway\/(users|connections|connection-requests|identities|partner-accounts|products|customers|links|payments|settlements|payouts|api-keys|webhooks|events)$/,
+          ))
+        ) {
           return json(res, 200, gatewayAdmin(params[0] as any))
+        }
+        if (method === 'GET' && (params = match(p, /^\/api\/admin\/gateway\/users\/([^/]+)$/))) {
+          return json(res, 200, gatewayAdminUser(params[0]))
+        }
+        if (method === 'GET' && p === '/api/admin/gateway/balances') {
+          return json(res, 200, gatewayAdminBalances())
+        }
+        if (method === 'GET' && p === '/api/admin/gateway/activity') {
+          return json(res, 200, core.auditEvents(Number(url.searchParams.get('limit') || 300)))
+        }
+        if (method === 'POST' && (params = match(p, /^\/api\/admin\/gateway\/actions\/([a-z-]+)$/))) {
+          return json(res, 200, gatewayAdminAction(params[0], body))
         }
         if (method === 'GET' && p === '/api/admin/mandates') return json(res, 200, core.listMandates())
         if (method === 'GET' && p === '/api/admin/charges') return json(res, 200, core.listCharges())
@@ -464,7 +535,7 @@ export function createServer() {
 export function startServer() {
   const server = createServer()
   server.listen(PORT, HOST, () => {
-    console.log(`Amanat Zero sandbox listening on http://${HOST}:${PORT}`)
+    console.log(`SNSX Fin System · Amanat Pay Gateway listening on http://${HOST}:${PORT}`)
     console.log('Sandbox only — no real money, no bank connection.')
   })
   return server

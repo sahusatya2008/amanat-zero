@@ -1,9 +1,9 @@
 {
-  "name": "amanat-zero-sandbox",
-  "version": "0.1.0-sandbox",
+  "name": "amanat-pay-gateway-sandbox",
+  "version": "0.2.0-sandbox",
   "private": true,
   "type": "module",
-  "description": "Amanat Zero — signed mandate gateway sandbox. No real money.",
+  "description": "SNSX Fin System · Amanat Pay Gateway — strict phone-matched, partner-approved closed-loop sandbox. No real money.",
   "scripts": {
     "start": "tsx src/index.ts",
     "dev": "tsx watch src/index.ts",

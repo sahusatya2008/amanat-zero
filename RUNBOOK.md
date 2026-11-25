@@ -1,12 +1,16 @@
-# Amanat Zero — sandbox runbook
+# SNSX Fin System · Amanat Pay Gateway — sandbox runbook
 
 > **Sandbox only. No real money, no UPI, no bank, no PPI, no lending.**
+> Partner accounts are local registrations in a bridge, not bank verification.
 
 ## Requirements
 
 - Node.js 22+ (verified on Node 26)
 - `tsx` available on PATH (verified v4.22.3)
-- No `npm install` needed — the project uses only Node built-ins (`node:http`, `node:crypto`, `node:sqlite`)
+- No runtime `npm install` needed — the project uses only Node built-ins
+  (`node:http`, `node:crypto`, `node:sqlite`)
+- Optional type-check only: `npm install --no-save typescript@5.9.3 @types/node@24`
+  (both gitignored)
 
 ## Run
 
@@ -19,8 +23,8 @@ Open:
 
 - Landing page: <http://127.0.0.1:8811/>
 - Health: <http://127.0.0.1:8811/health>
-- Meta + rail fees: <http://127.0.0.1:8811/api/meta>
-- **Merchant dashboard:** <http://127.0.0.1:8811/gateway>
+- Merchant dashboard: <http://127.0.0.1:8811/gateway>
+- **Partner app:** <http://127.0.0.1:8811/partner>
 - Operator console: <http://127.0.0.1:8811/admin>
 - Hosted checkout: `/pay/<link-slug>` (generated in the merchant dashboard)
 
@@ -32,112 +36,178 @@ Environment variables:
 | `AMANAT_HOST` | `127.0.0.1` | Local only |
 | `AMANAT_ADMIN_TOKEN` | `sandbox-admin` | Change before any shared use |
 
+The server loads the HTML pages at startup. Restart `npm start` after editing
+`public/*.html`.
+
 ## Test
 
 ```bash
 npm test
 ```
 
-Covers (**26 tests**): canonical JSON + Ed25519 domain separation, the full mandate →
-child mandate → attestation → escrow → receipt → revocation journey, condition
-failure, caps/idempotency/zero-platform-fee policy, the HTTP surface, selective
-disclosure, extra condition types, browser-generated signatures, UPI Autopay
-eMandate lifecycle and retry/peak-hour rules, signed partner webhooks, dispute
-arbitration and refunds, signed reconciliation reports, DPDP consent withdrawal
-and kill-switch enforcement. Gateway coverage includes the full journey
-(register → connect → link → pay → verify → admin outbox), **any-phone local
-identity provisioning**, identity restrictions, settlement-identity requirements,
-link rules, insufficient funds, refunds, photo validation, products, customers,
-payouts, test API keys, HMAC-signed simulated webhooks, dashboard onboarding,
-filters and CSV export.
+**35/35 tests pass.** Coverage includes canonical JSON + Ed25519 domain
+separation, the full mandate → child mandate → attestation → escrow → receipt →
+revocation journey, condition failure, caps/idempotency/fee policy, selective
+disclosure, browser-generated signatures, UPI Autopay eMandates, signed partner
+webhooks, disputes, reconciliation, DPDP withdrawal and the kill switch.
 
-## One-click full journey
+Gateway coverage is built around the strict model:
 
-In the console, click **Run full demo journey**, or:
+- partner accounts visible only to the exact same Amanat phone, including phone
+  normalisation;
+- request → partner accept as the only path to a usable connection;
+- partner rejection and requester cancellation;
+- partner-boundary checks (one partner cannot decide another's request);
+- payment attribution to both accepted connections, receipts and idempotent
+  replay;
+- blocked payments without an accepted payer or after settlement disconnection;
+- accepted-only payouts and partner-app collections/payouts/balance;
+- partner PIN hashing/session handling;
+- dashboard states, admin records/user detail/balances/activity and the absence
+  of any admin accept action;
+- legacy phone-entry endpoints returning `410`;
+- the full HTTP surface, including `/partner` and the rebuilt `/admin`.
+
+Type-check (optional):
 
 ```bash
-curl -s -X POST http://127.0.0.1:8811/api/demo/run \\
-  -H 'content-type: application/json' -d '{}'
+./node_modules/.bin/tsc --noEmit
 ```
 
-The demo generates fresh Ed25519 keys, registers actors, creates a root mandate
-and an agent child mandate, signs two attestations, locks funds in simulated
-escrow, releases them into a signed receipt, revokes the child mandate, and
-proves the next charge is declined. It also verifies both hash chains.
+## Demo the strict lifecycle
 
-## SNSX Fin System · Amanat Pay Gateway — how to demo it
+The product has five surfaces: landing `/`, merchant dashboard `/gateway`,
+partner app `/partner`, hosted checkout `/pay/:slug` and operator console
+`/admin`.
 
-The product has four surfaces: landing `/`, merchant dashboard `/gateway`,
-hosted checkout `/pay/:slug` and operator console `/admin`.
+### 1. Register the partner account first
 
-1. Open <http://127.0.0.1:8811/gateway> and register a **merchant**. Each new
-   account receives `500000` paise of sandbox credit.
-2. Connect a settlement identity. You can use a seed phone
-   (`+919900000002` for SNSX, `+919910000002` for Nadi) or **any other phone**:
-   a missing phone is added to the local sandbox registry automatically. The
-   old "identity not found" error is fixed. Self-declared identities are
-   labelled as not bank-verified.
-3. Create a payment link from **Payment links** or **Products**: amount in ₹,
-   product name, description, optional photo, settlement provider, validity and
-   optional rules (`single_use`, `require_snsx_identity`,
-   `require_nadi_identity`, `max_payments`).
-4. Open the generated `/pay/<slug>` link in another browser profile. Register or
-   sign in as a **customer**, connect any phone as a sandbox identity (also
-   auto-registered if new), and pay from the sandbox wallet. Top-up is available
-   inline if the balance is low.
-5. Verify the signed receipt from the public
-   `/api/gateway/payments/:id/verify` link, download the CSV from **Reports**,
-   create a sandbox payout, issue a test API key, simulate a webhook, and refund
-   from the merchant dashboard. Everything appears in `/admin` (identity
-   registry, products, customers, payouts, API keys, webhooks and the partner-app
-   event outbox).
+Open <http://127.0.0.1:8811/partner> → **Register**.
 
-Identity-registry rules:
+- Provider: `SNSX Bank` or `Nadi Pay`
+- Phone: the phone the Amanat user will register with
+- Holder name: the account holder
+- PIN: 4–8 digits
+- Account ref: optional; defaults to `SNSX-SB-<hash>` or `NADI-PAY-<hash>`
 
-- `POST /api/gateway/connect` auto-adds an unknown phone by default
-  (`source: SELF_DECLARED`, `verified: false`).
-- Send `auto_provision: false` to require an existing registry entry, or call
-  `POST /api/gateway/identities/provision` first.
-- The public demo list exposes only the four `SEED` phones below; user-entered
-  phones are visible only in the operator console.
+A new database starts with an empty partner registry. Nothing is visible on the
+Amanat side until a partner account exists with the same phone.
 
-Seed sandbox identities:
+### 2. Register the merchant with the same phone
 
-| Provider | Phone | Local account ref |
-| --- | --- | --- |
-| SNSX Bank | `+919900000001` | `SNSX-SB-000001` |
-| SNSX Bank | `+919900000002` | `SNSX-SB-000002` |
-| Nadi Pay | `+919910000001` | `NADI-PAY-000001` |
-| Nadi Pay | `+919910000002` | `NADI-PAY-000002` |
+Open <http://127.0.0.1:8811/gateway> → **Create account**. Use the **same phone**
+as the partner account. Each new account receives `500000` paise of sandbox
+credit.
+
+### 3. Request the connection
+
+The dashboard shows only partner accounts registered with the merchant's exact
+phone. Select the visible account and **Request connection**. The state becomes
+`PENDING`; the merchant has no usable connection yet. There is no phone field,
+no demo account and no auto-provisioning.
+
+### 4. Approve in the partner app
+
+In `/partner`, sign in with the provider, phone and PIN. The pending request
+shows the Amanat business name, role and masked account ref. Choose **Accept** or
+**Reject**.
+
+- **Accept** creates the only usable connection and shows the linked merchant.
+- **Reject** ends that request; the merchant sees the rejection and may send a
+  fresh request.
+
+### 5. Create and pay a link
+
+Create a payment link in **Payment links** (amount in ₹, product, description,
+optional photo, settlement provider, validity and optional rules: `single_use`,
+`require_snsx_identity`, `require_nadi_identity`, `max_payments`). The link can
+only use a provider for which the merchant has an accepted connection.
+
+Open `/pay/<slug>` in another browser profile and register/sign in as a
+**customer**. The payer also needs a partner account registered with the
+customer's exact phone, requested and accepted in `/partner`, before paying.
+Top-up is available inline if the sandbox balance is low.
+
+### 6. Confirm partner visibility and operator records
+
+The merchant partner account in `/partner` shows:
+
+- the linked Amanat merchant account,
+- collections with payer, product and amount,
+- the transaction feed,
+- payouts received,
+- gross/net collected, refunded, payout and balance stats.
+
+The merchant dashboard shows accepted, pending and rejected requests plus
+accepted-only payout destinations. Create a sandbox payout, verify the signed
+receipt, download the CSV and refund a payment from the dashboard.
+
+`/admin` shows the operator view: overview counters, users, connections,
+connection requests, identities, partner accounts, products, customers, links,
+payments, settlements, payouts, API keys, webhooks, the event outbox, balances,
+activity and user detail. Operators can suspend/reactivate users, cancel pending
+requests, disconnect connections and archive partner accounts. There is **no
+action that accepts a request on a partner's behalf**.
 
 ## What works today
 
-- **SNSX Fin System · Amanat Pay Gateway:** public landing page; merchant dashboard with overview, transactions, payment links, products, customers, payouts, reports/CSV, developers and settings; hosted checkout with inline signup; sandbox wallet and ledger; local any-phone SNSX/Nadi identity registry; optional-photo links and rules; test API keys; HMAC-signed simulated webhooks; refunds; publicly verifiable links and receipts; operator visibility for every table and a local partner-app event outbox
+- **SNSX Fin System · Amanat Pay Gateway:** landing page; merchant dashboard with
+  overview, transactions, payment links, products, customers, payouts,
+  reports/CSV, developers and settings; strict phone-matched account discovery;
+  partner request/accept/reject/cancel lifecycle; partner app with approvals,
+  linked merchants, collections, payouts, transaction feed and balance; hosted
+  checkout; sandbox wallet and ledger; test API keys; HMAC-signed simulated
+  webhooks; refunds; public link/receipt verification; rebuilt operator console
 - Signed mandates (Ed25519 over canonical JSON), revocation, suspension
 - Child mandates with parent/child cap and condition intersection
 - Signed attestations and condition evaluation
 - Simulated escrow locks, release, cancel, idempotency and replay protection
-- Signed, independently verifiable receipts with Merkle-commitment selective disclosure
-- Seven condition types: invoice hash, delivery, attestation, minimum amount, payee allowlist, time window, geofence
+- Signed, independently verifiable receipts with Merkle-commitment selective
+  disclosure
+- Seven condition types: invoice hash, delivery, attestation, minimum amount,
+  payee allowlist, time window, geofence
 - Hash-chained consent and audit ledgers with verification
-- Four rail adapters: UPI (0% Amanat platform fee), cards, netbanking, wallets (partner fees shown separately)
-- UPI Autopay eMandates: narrow-cap derivation, payer-signed activation/pause/revoke, one attempt + three retries per sequence, 10:00–13:00 and 17:00–21:30 IST peak-hour deferral
-- Signed partner webhooks with id binding, signature verification and event deduplication
-- Disputes: signed opening, arbiter-signed REFUND/RELEASE/REJECT decisions, evidence-bundle hash
-- Daily-style reconciliation import, break classification and platform-signed reports
-- DPDP readiness: versioned notices, signed consent, one-action withdrawal that suspends mandates, rights requests and dual-control closure
-- Emergency kill switch that blocks every rail while leaving read/audit surfaces available
-- Browser workbench: WebCrypto key generation and client-side signing across all flows
-- Operator console, CSV exports (including eMandates, disputes, reconciliation and consents), dual-control override recording
+- Four rail adapters: UPI (0% Amanat platform fee), cards, netbanking, wallets
+  (partner fees shown separately)
+- UPI Autopay eMandates: narrow-cap derivation, payer-signed activation, pause and
+  revoke, one attempt + three retries per sequence, peak-hour deferral
+- Signed partner webhooks with id binding, signature verification and event
+  deduplication
+- Disputes, arbiter decisions, evidence hashes and refunds
+- Daily-style reconciliation import, break classification and signed reports
+- DPDP readiness: versioned notices, signed consent, withdrawal that suspends
+  mandates, rights requests and dual-control closure
+- Emergency kill switch that blocks every rail while leaving read/audit surfaces
+  available
+- Browser workbench: WebCrypto key generation and client-side signing
+- Operator console, CSV exports and dual-control override recording
 
 ## What does not exist
 
 - Real money, real UPI, real bank settlement
-- Live SNSX Bank / Nadi Pay API calls or external app updates (events are queued locally only)
+- Live SNSX Bank / Nadi Pay API calls or external app updates (events are queued
+  locally only)
+- A claim that the real SNSX/Nadi apps have been integrated; the `/partner`
+  surface is a local functional bridge, not a live partner integration
 - Real KYC, real card storage, PPI, lending, crypto, cross-border transfer
 - A container, a public address, production keys or any deployment
 - Any change to NADI Pay / SNSX Bank, its port `8000`, DB, repo or hosting
 - Any claim of RBI/NPCI approval or Consent Manager registration
+- Any zero-fee UPI claim. Public fee wording is **“0% Amanat platform fee on
+  UPI”**
 
 All simulated rail references are prefixed `SANDBOX-` and must never be treated
 as settlement proof. The database lives at `data/amanat.db` (gitignored).
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Merchant sees no accounts | No partner account exists with that exact phone, or it was archived. Register it in `/partner` first. |
+| `PHONE_MISMATCH` | The selected partner account belongs to a different phone. It should not be visible in the UI; do not bypass the API. |
+| `REQUEST_PENDING` | One pending request already exists for that provider. Wait for the partner or cancel it. |
+| `CONNECTION_EXISTS` | The user already has an accepted connection for that provider. Disconnect it before requesting another. |
+| `SETTLEMENT_NOT_CONNECTED` | The merchant has no accepted connection for the link's provider. Create and approve one. |
+| `NO_IDENTITY` | The payer has no accepted connection. Request one with their same-phone partner account and approve it. |
+| Partner login says no account | Register the partner account first; seeds and self-declared identities no longer authenticate. |
+| Page changes do not appear | Restart the server; HTML is read at startup. |

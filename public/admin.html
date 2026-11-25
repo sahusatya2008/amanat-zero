@@ -3,632 +3,854 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Amanat Zero — Sandbox Console</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d192b'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='18' font-weight='700' fill='%233fe0b0' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E" />
+<title>SNSX Fin System · Amanat Pay — Operator Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d192b'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='18' font-weight='700' fill='%233fe0b0' text-anchor='middle'%3EO%3C/text%3E%3C/svg%3E" />
 <style>
-  :root { color-scheme: dark; --bg:#0b1020; --panel:#141b30; --line:#273252; --ok:#43e6a0; --warn:#ffcc66; --text:#e8edf8; --muted:#95a3c4; }
+  :root { color-scheme:dark; --bg:#060d18; --side:#091424; --panel:#0d192b; --panel2:#101f36; --line:#1e3552;
+    --text:#eaf2ff; --muted:#8fa6c6; --mint:#3fe0b0; --mint2:#17b98b; --gold:#ffcc66; --red:#ff7b8a; --blue:#63a9ff }
   * { box-sizing:border-box }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:24px }
-  h1 { margin:0 0 4px; font-size:22px }
-  h2 { font-size:14px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em }
-  h3 { font-size:15px; margin:0 0 8px; color:var(--ok) }
-  .sub { color:var(--muted); margin-bottom:18px }
-  .warn { background:#3a2a0b; border:1px solid #7a5a16; color:var(--warn); padding:10px 14px; border-radius:8px; margin-bottom:18px }
-  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:18px }
-  input,select,textarea { background:#0b1226; border:1px solid var(--line); color:var(--text); padding:8px 10px; border-radius:6px; font:inherit }
-  textarea { width:100%; min-height:70px; resize:vertical }
-  button { background:#22315a; border:1px solid #3a4d80; color:var(--text); padding:8px 12px; border-radius:6px; cursor:pointer }
-  button:hover { background:#2c3f72 }
-  button.primary { background:#1d6b50; border-color:#2b9a72 }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; min-height:120px }
-  .field { display:flex; flex-direction:column; gap:4px; margin-bottom:8px }
-  .field label { color:var(--muted); font-size:12px }
-  .row { display:flex; gap:8px; flex-wrap:wrap }
-  .row > * { flex:1 1 140px }
-  pre { margin:0; white-space:pre-wrap; word-break:break-word; max-height:300px; overflow:auto; font-size:12px }
-  a { color:#8fb6ff }
-  .hint { color:var(--muted); font-size:12px }
+  body { margin:0; background:var(--bg); color:var(--text); font:13.5px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; min-height:100vh }
+  a { color:var(--mint); text-decoration:none }
+  button { font:inherit; cursor:pointer }
+  input,select { width:100%; background:#081222; border:1px solid var(--line); color:var(--text); border-radius:9px; padding:8px 10px; outline:none }
+  input:focus,select:focus { border-color:var(--mint2) }
+  .login { min-height:100vh; display:grid; place-items:center; padding:22px }
+  .login .box { width:min(440px,100%); background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:26px }
+  .login h1 { margin:0 0 6px; font-size:21px }
+  .login p { color:var(--muted); margin:0 0 16px; font-size:13px }
+  .shell { display:grid; grid-template-columns:232px 1fr; min-height:100vh }
+  aside { background:var(--side); border-right:1px solid var(--line); padding:16px 12px; position:sticky; top:0; height:100vh; overflow:auto }
+  .brand { display:flex; gap:9px; align-items:center; padding:2px 6px 14px; font-weight:800 }
+  .mark { width:32px; height:32px; border-radius:9px; background:linear-gradient(135deg,#17b98b,#0d6f8c); display:grid; place-items:center; color:#04121a; font-weight:900 }
+  .brand small { display:block; color:var(--muted); font-weight:500; font-size:10px; letter-spacing:.4px }
+  .nav { display:flex; flex-direction:column; gap:2px }
+  .nav button { display:flex; align-items:center; gap:8px; background:transparent; border:1px solid transparent; color:var(--muted);
+    padding:8px 10px; border-radius:9px; text-align:left; width:100% }
+  .nav button:hover { color:var(--text); background:#0e1b2e }
+  .nav button.on { color:var(--text); background:var(--panel); border-color:var(--line) }
+  .nav .grp { color:#5d7595; font-size:10px; text-transform:uppercase; letter-spacing:.8px; padding:12px 10px 4px }
+  .side-foot { border-top:1px solid var(--line); margin-top:14px; padding-top:12px; display:grid; gap:8px }
+  .main { padding:18px 22px 44px; min-width:0 }
+  .topbar { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:16px }
+  h1 { font-size:22px; margin:0 }
+  h2 { font-size:16px; margin:0 0 10px }
+  h3 { font-size:11px; margin:0 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px }
+  .sub { color:var(--muted); font-size:12px }
+  .tiny { font-size:11px }
+  .muted { color:var(--muted) }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px }
+  .grid { display:grid; gap:12px }
+  .g2 { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .g3 { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .g4 { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  @media (max-width:1050px) { .shell { grid-template-columns:1fr } aside { position:static; height:auto } .nav { flex-direction:row; flex-wrap:wrap } .g4 { grid-template-columns:repeat(2,1fr) } }
+  @media (max-width:700px) { .g2,.g3,.g4 { grid-template-columns:1fr } .main { padding:14px } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; min-width:0 }
+  .stat { background:linear-gradient(160deg,var(--panel2),var(--panel)); border:1px solid var(--line); border-radius:14px; padding:13px }
+  .stat span { color:var(--muted); font-size:11px }
+  .stat b { display:block; font-size:21px; margin-top:4px }
+  .stat .tiny { color:var(--muted); margin-top:2px }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid var(--line);
+    background:var(--panel2); color:var(--text); border-radius:9px; padding:7px 11px; font-weight:600; font-size:12.5px }
+  .btn:hover { border-color:#2c4a70 }
+  .btn.primary { background:linear-gradient(135deg,#19c797,#0f8f75); border-color:#19c797; color:#04140f }
+  .btn.danger { background:#2a0b11; border-color:#5c1c28; color:var(--red) }
+  .btn.ghost { background:transparent }
+  .btn.sm { padding:4px 8px; font-size:11px; border-radius:7px }
+  .btn:disabled { opacity:.45; cursor:not-allowed }
+  .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+  .between { justify-content:space-between }
+  .pill { display:inline-flex; align-items:center; border-radius:999px; padding:2px 8px; font-size:10px;
+    border:1px solid var(--line); color:var(--muted); white-space:nowrap }
+  .pill.ok { color:var(--mint); border-color:#1c5c4a; background:#0b2a24 }
+  .pill.wait { color:var(--gold); border-color:#5c4a1c; background:#2a240b }
+  .pill.bad { color:var(--red); border-color:#5c1c28; background:#2a0b11 }
+  .pill.info { color:var(--blue); border-color:#1c3c5c; background:#0b1c2a }
+  .table-wrap { overflow:auto; border:1px solid var(--line); border-radius:12px }
+  table { width:100%; border-collapse:collapse; min-width:620px }
+  th,td { text-align:left; padding:8px 9px; border-bottom:1px solid var(--line); vertical-align:top; font-size:12.5px }
+  th { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.6px; background:#0a1526; position:sticky; top:0 }
+  tr:last-child td { border-bottom:none }
+  tbody tr:hover { background:#0b1728 }
+  .empty { border:1px dashed var(--line); border-radius:12px; padding:18px; color:var(--muted); text-align:center }
+  .banner { border:1px solid #5c4a1c; background:#211d0b; color:#ffe1a0; border-radius:11px; padding:10px 12px; margin-bottom:14px; font-size:12px }
+  .err { border:1px solid #5c1c28; background:#2a0b11; color:#ffc2ca; border-radius:9px; padding:8px 10px; margin-bottom:10px; font-size:12px; display:none }
+  .okmsg { border:1px solid #1c5c4a; background:#0b2a24; color:#b6ffe9; border-radius:9px; padding:8px 10px; margin-bottom:10px; font-size:12px; display:none }
+  .kv { display:grid; grid-template-columns:170px 1fr; gap:5px 12px; font-size:12.5px }
+  .kv span:nth-child(odd) { color:var(--muted) }
+  .list { display:flex; flex-direction:column; gap:8px }
+  .item { border:1px solid var(--line); background:var(--panel2); border-radius:10px; padding:10px }
+  .item .head { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; flex-wrap:wrap }
+  .divider { height:1px; background:var(--line); margin:12px 0 }
+  .search { max-width:320px }
+  .drawer { margin-top:14px }
+  .tabbar { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px }
+  .tabbar button { background:transparent; border:1px solid var(--line); color:var(--muted); padding:5px 10px; border-radius:999px; font-size:11px }
+  .tabbar button.on { color:#04140f; background:var(--mint); border-color:var(--mint) }
+  .hidden { display:none !important }
+  .toast { position:fixed; right:18px; bottom:18px; background:#0f2a24; border:1px solid #1c5c4a; color:#c9ffef;
+    padding:10px 14px; border-radius:10px; opacity:0; transform:translateY(8px); transition:.2s; pointer-events:none; z-index:60 }
+  .toast.show { opacity:1; transform:none }
+  .toast.bad { background:#2a0b11; border-color:#5c1c28; color:#ffd0d6 }
+  pre { margin:0; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; font-size:11px; color:#cfe2ff }
+  .quick a { display:block; padding:4px 0; font-size:12px }
 </style>
 </head>
 <body>
-  <h1>Amanat Zero — Sandbox Console</h1>
-  <div class="sub">Pay with rules, not just a tap. · Signed mandates, conditional escrow, agent authority, portable receipts.
-    · <a href="/gateway">SNSX Fin System · Amanat Pay Gateway →</a></div>
-  <div class="warn">SANDBOX ONLY — no real money, no UPI, no bank. Rail references start with <b>SANDBOX-</b>. Demo admin token: <code>sandbox-admin</code> (change with <code>AMANAT_ADMIN_TOKEN</code>).</div>
 
-  <div class="bar">
-    <input id="token" type="password" placeholder="admin token" value="sandbox-admin" />
-    <button class="primary" id="refresh">Refresh all</button>
-    <button id="demo">Run full demo journey</button>
-    <button id="chains">Verify hash chains</button>
-    <button id="killSwitch">Toggle kill switch</button>
-    <span id="status" class="sub"></span>
+<div id="loginView" class="login">
+  <div class="box">
+    <h1>SNSX Fin System · Operator</h1>
+    <p>Amanat Pay Gateway console. Token is checked against <code>AMANAT_ADMIN_TOKEN</code>; default sandbox token is <code>sandbox-admin</code>.</p>
+    <div id="loginErr" class="err"></div>
+    <label class="tiny muted">Admin token</label>
+    <input id="tokenInput" type="password" value="sandbox-admin" style="margin:6px 0 12px" />
+    <button class="btn primary" id="loginBtn" style="width:100%">Open console</button>
+    <p class="tiny muted" style="margin-top:12px">Closed-loop sandbox. No real money, no live bank API, no external app contact.</p>
   </div>
-  <div class="bar" id="exports">
-    <span class="sub">Exports:</span>
-    <a href="/api/admin/export/mandates">mandates.csv</a>
-    <a href="/api/admin/export/charges">charges.csv</a>
-    <a href="/api/admin/export/receipts">receipts.csv</a>
-    <a href="/api/admin/export/emandates">emandates.csv</a>
-    <a href="/api/admin/export/disputes">disputes.csv</a>
-    <a href="/api/admin/export/reconciliation">reconciliation.csv</a>
-    <a href="/api/admin/export/privacy">consents.csv</a>
-    <a href="/api/admin/export/audit">audit.csv</a>
-  </div>
+</div>
 
-  <h2>Workbench — keys and signing happen in your browser</h2>
-  <div class="grid">
-    <div class="panel">
-      <h3>1. Generate &amp; register a key</h3>
-      <div class="row">
-        <select id="role">
-          <option value="payer">payer</option>
-          <option value="agent">agent</option>
-          <option value="payee">payee</option>
-          <option value="attestor">attestor</option>
-          <option value="arbiter">arbiter (dispute decision)</option>
-        </select>
-        <button id="genkey">Generate &amp; register</button>
-      </div>
-      <div class="field"><label>Principal id</label><input id="principalId" placeholder="generated id" /></div>
-      <div class="field"><label>Public key (SPKI base64)</label><textarea id="pubKey" readonly></textarea></div>
-      <div class="field"><label>Private key (PKCS8 base64) — sandbox only, never use in production</label><textarea id="privKey" readonly></textarea></div>
-      <div class="hint" id="walletStatus">Keys stay in this page. Nothing is sent to the server except the public key.</div>
+<div id="shellView" class="shell hidden">
+  <aside>
+    <div class="brand"><div class="mark">O</div><div>SNSX · Amanat<small>Operator console</small></div></div>
+    <div class="nav" id="nav">
+      <div class="grp">Monitor</div>
+      <button data-view="overview" class="on">◈ Overview</button>
+      <button data-view="activity">◷ Activity</button>
+      <button data-view="balances">₹ Balances</button>
+      <div class="grp">Identity</div>
+      <button data-view="users">☺ Users</button>
+      <button data-view="partner-accounts">◫ Partner accounts</button>
+      <button data-view="connections">⇄ Connections</button>
+      <button data-view="requests">◌ Requests</button>
+      <div class="grp">Money</div>
+      <button data-view="payments">▤ Payments</button>
+      <button data-view="settlements">◎ Settlements</button>
+      <button data-view="payouts">⇩ Payouts</button>
+      <div class="grp">Catalogue</div>
+      <button data-view="links">↗ Links</button>
+      <button data-view="products">▣ Products</button>
+      <button data-view="customers">☺ Customers</button>
+      <div class="grp">System</div>
+      <button data-view="events">⌁ App events</button>
+      <button data-view="controls">⚙ Controls</button>
     </div>
+    <div class="side-foot">
+      <button class="btn ghost sm" id="refreshAll">Refresh all</button>
+      <button class="btn ghost sm" id="logoutBtn">Lock console</button>
+      <a class="tiny muted" href="/gateway" target="_blank">Merchant dashboard ↗</a>
+      <a class="tiny muted" href="/partner" target="_blank">Partner app ↗</a>
+    </div>
+  </aside>
 
-    <div class="panel">
-      <h3>2. Create a signed mandate</h3>
-      <div class="field"><label>Payer (registered key)</label><select id="mPayer"></select></div>
+  <main class="main">
+    <div class="topbar">
+      <div><h1 id="viewTitle">Overview</h1><div class="sub" id="viewSub">Platform state and controls</div></div>
       <div class="row">
-        <select id="mScopeType">
-          <option value="any">scope: any payee</option>
-          <option value="category">scope: category</option>
-          <option value="specific">scope: specific payee</option>
-        </select>
-        <input id="mScopeValue" placeholder="scope value (e.g. gig)" />
-      </div>
-      <div class="row">
-        <input id="mPerTxn" type="number" min="1" value="5000" placeholder="per-txn ₹" />
-        <input id="mTotal" type="number" min="1" value="20000" placeholder="total ₹" />
-        <input id="mHours" type="number" min="1" value="24" placeholder="valid hours" />
-      </div>
-      <div class="field"><label>Conditions JSON (array)</label><textarea id="mConditions">[]</textarea></div>
-      <div class="row">
-        <label class="hint"><input id="mDelegable" type="checkbox" /> delegable</label>
-        <select id="mAgent"><option value="">no agent</option></select>
-        <button id="createMandate">Sign &amp; create</button>
+        <span class="pill" id="killPill">KILL SWITCH —</span>
+        <button class="btn sm ghost" id="refreshView">Refresh</button>
       </div>
     </div>
+    <div id="flash" class="okmsg"></div>
+    <div id="appErr" class="err"></div>
+    <div id="viewRoot"></div>
+  </main>
+</div>
 
-    <div class="panel">
-      <h3>3. Sign an attestation</h3>
-      <div class="field"><label>Attestor (registered key)</label><select id="aAttestor"></select></div>
-      <div class="row">
-        <input id="aClaimType" placeholder="claim_type" value="delivery_confirmation" />
-        <input id="aSubject" placeholder="subject_ref / invoice hash" />
-      </div>
-      <div class="field"><label>Payload JSON</label><textarea id="aPayload">{"status":"DELIVERED"}</textarea></div>
-      <button id="createAttestation">Sign &amp; register</button>
-    </div>
-
-    <div class="panel">
-      <h3>4. Attempt a charge</h3>
-      <div class="field"><label>Mandate id</label><input id="cMandate" placeholder="paste mandate id" /></div>
-      <div class="row">
-        <select id="cCaller"><option value="payer">caller: payer</option><option value="agent">caller: agent</option></select>
-        <input id="cPayee" placeholder="payee" value="gig:worker" />
-        <input id="cAmount" type="number" min="1" value="1500" placeholder="amount ₹" />
-      </div>
-      <div class="row">
-        <select id="cRail"><option value="upi">upi (0% Amanat fee)</option><option value="card">card</option><option value="netbanking">netbanking</option><option value="wallet">wallet</option></select>
-        <input id="cInvoice" placeholder="invoice hash / subject" />
-      </div>
-      <div class="field"><label>Attestation ids (comma separated)</label><input id="cAttestations" /></div>
-      <label class="hint"><input id="cHold" type="checkbox" /> hold lock (release manually later)</label>
-      <div class="field"><label>Lock id to release (optional)</label><input id="cReleaseLock" placeholder="lck_…" /></div>
-      <button id="attemptCharge">Sign &amp; attempt</button>
-      <button id="releaseLock">Release lock</button>
-    </div>
-
-    <div class="panel">
-      <h3>5. Selective receipt disclosure</h3>
-      <div class="field"><label>Receipt id</label><input id="dReceipt" placeholder="paste receipt id" /></div>
-      <div class="row">
-        <input id="dReveal" value="rail,created_at" placeholder="fields to reveal (comma separated)" />
-        <input id="dHolder" value="verifier" placeholder="holder" />
-      </div>
-      <button id="createDisclosure">Create &amp; verify disclosure</button>
-    </div>
-
-    <div class="panel">
-      <h3>6. UPI Autopay eMandate</h3>
-      <div class="field"><label>Mandate id</label><input id="eMandate" placeholder="paste Amanat mandate id" /></div>
-      <div class="row">
-        <input id="eCap" type="number" min="1" value="200000" placeholder="cap in paise" />
-        <input id="eFreq" value="AS_PER_MANDATE" placeholder="frequency" />
-        <input id="eHours" type="number" min="1" value="24" placeholder="valid hours" />
-      </div>
-      <div class="field"><label>Payer key</label><select id="ePayer"></select></div>
-      <button id="createEmandate">Create signed eMandate</button>
-      <div class="row">
-        <input id="eId" placeholder="eMandate id" />
-        <select id="eState"><option value="ACTIVE">activate</option><option value="PAUSED">pause</option><option value="REVOKED">revoke</option></select>
-        <button id="changeEmandateState">Sign state change</button>
-      </div>
-      <div class="hint">Amanat cap ≤ parent cap; expiry ≤ parent expiry. Peak hours defer non-user-initiated debits.</div>
-    </div>
-
-    <div class="panel">
-      <h3>7. Dispute &amp; arbitration</h3>
-      <div class="field"><label>Settlement id</label><input id="disSettlement" placeholder="paste settlement id" /></div>
-      <div class="field"><label>Reason</label><input id="disReason" value="service not delivered" /></div>
-      <div class="row">
-        <select id="disOpener"></select>
-        <button id="openDispute">Open signed dispute</button>
-      </div>
-      <div class="row">
-        <input id="disId" placeholder="dispute id" />
-        <select id="disDecision"><option value="REFUND">refund</option><option value="RELEASE">release</option><option value="REJECT">reject</option></select>
-        <select id="disArbiter"></select>
-        <button id="decideDispute">Sign decision</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h3>8. DPDP readiness</h3>
-      <div class="field"><label>Notice text</label><textarea id="privNoticeText">Amanat sandbox uses signed mandate data to demonstrate conditional payments.</textarea></div>
-      <div class="row">
-        <input id="privPurposes" value="mandate_execution,receipt_verification" placeholder="purposes" />
-        <input id="privRetention" type="number" min="1" value="365" placeholder="retention days" />
-        <button id="createNotice">Publish notice</button>
-      </div>
-      <div class="row">
-        <select id="privNotice"></select>
-        <select id="privPrincipal"></select>
-        <button id="recordConsent">Sign consent</button>
-      </div>
-      <div class="row">
-        <input id="privConsentId" placeholder="consent id to withdraw" />
-        <button id="withdrawConsent">Sign withdrawal</button>
-      </div>
-      <div class="row">
-        <select id="privRightType"><option value="ACCESS">access</option><option value="CORRECTION">correction</option><option value="ERASURE">erasure</option><option value="NOMINATION">nomination</option><option value="GRIEVANCE">grievance</option></select>
-        <button id="openRights">Open rights request</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h3>9. Reconciliation</h3>
-      <div class="field"><label>Period</label><input id="recPeriod" placeholder="YYYY-MM-DD or test id" /></div>
-      <div class="field"><label>Partner lines JSON</label><textarea id="recLines">[]</textarea></div>
-      <button id="runRecon">Sign reconciliation report</button>
-      <div class="hint">Expected rows come from Amanat's signed settlements. Breaks are surfaced, never auto-written-off.</div>
-    </div>
-
-    <div class="panel"><h2>Result</h2><pre id="workResult">Use the workbench above.</pre></div>
-  </div>
-
-  <h2>Operator view</h2>
-  <div class="grid">
-    <div class="panel"><h2>Overview</h2><pre id="overview">—</pre></div>
-    <div class="panel"><h2>Rails &amp; fees</h2><pre id="rails">—</pre></div>
-    <div class="panel"><h2>Mandates</h2><pre id="mandates">—</pre></div>
-    <div class="panel"><h2>Charges</h2><pre id="charges">—</pre></div>
-    <div class="panel"><h2>Escrow locks</h2><pre id="locks">—</pre></div>
-    <div class="panel"><h2>Receipts</h2><pre id="receipts">—</pre></div>
-    <div class="panel"><h2>Disclosures</h2><pre id="disclosures">—</pre></div>
-    <div class="panel"><h2>Consent ledger (latest)</h2><pre id="consent">—</pre></div>
-    <div class="panel"><h2>Audit log (latest)</h2><pre id="audit">—</pre></div>
-    <div class="panel"><h2>UPI eMandates</h2><pre id="emandates">—</pre></div>
-    <div class="panel"><h2>Disputes</h2><pre id="disputes">—</pre></div>
-    <div class="panel"><h2>Reconciliation</h2><pre id="reconciliation">—</pre></div>
-    <div class="panel"><h2>DPDP readiness</h2><pre id="privacy">—</pre></div>
-    <div class="panel"><h2>Security controls</h2><pre id="security">—</pre></div>
-    <div class="panel"><h2>Pay Gateway overview</h2><pre id="gwOverview">—</pre></div>
-    <div class="panel"><h2>Pay Gateway users</h2><pre id="gwUsers">—</pre></div>
-    <div class="panel"><h2>Pay Gateway connections</h2><pre id="gwConnections">—</pre></div>
-    <div class="panel"><h2>Sandbox identity registry</h2><pre id="gwIdentities">—</pre></div>
-    <div class="panel"><h2>Payment links</h2><pre id="gwLinks">—</pre></div>
-    <div class="panel"><h2>Gateway products</h2><pre id="gwProducts">—</pre></div>
-    <div class="panel"><h2>Gateway customers</h2><pre id="gwCustomers">—</pre></div>
-    <div class="panel"><h2>Gateway payments</h2><pre id="gwPayments">—</pre></div>
-    <div class="panel"><h2>Gateway settlements</h2><pre id="gwSettlements">—</pre></div>
-    <div class="panel"><h2>Sandbox payouts</h2><pre id="gwPayouts">—</pre></div>
-    <div class="panel"><h2>Test API keys</h2><pre id="gwApiKeys">—</pre></div>
-    <div class="panel"><h2>Webhook endpoints</h2><pre id="gwWebhooks">—</pre></div>
-    <div class="panel"><h2>Partner app event outbox</h2><pre id="gwEvents">—</pre></div>
-  </div>
+<div id="toast" class="toast"></div>
 
 <script>
 const $ = (id) => document.getElementById(id)
-const token = () => $('token').value.trim()
-const status = (msg) => { $('status').textContent = msg }
-const work = (value) => $('workResult').textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
-const enc = new TextEncoder()
-const DOMAIN = {
-  mandate: 'AMANAT-MANDATE-v1', attestation: 'AMANAT-ATTEST-v1', revocation: 'AMANAT-REVOKE-v1',
-  receipt: 'AMANAT-RECEIPT-v1', disclosure: 'AMANAT-DISCLOSURE-v1', charge: 'AMANAT-CHARGE-v1',
-  emandate: 'AMANAT-EMANDATE-v1', dispute: 'AMANAT-DISPUTE-v1', privacy: 'AMANAT-PRIVACY-v1'
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
+const money = (paise) => '₹' + (Number(paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const when = (ts) => ts ? new Date(ts).toLocaleString('en-IN', { day:'2-digit', month:'short', year:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'
+const short = (v, n = 16) => v ? String(v).slice(0, n) + (String(v).length > n ? '…' : '') : '—'
+const providerLabel = (p) => p === 'SNSX_BANK' ? 'SNSX Bank' : p === 'NADI_PAY' ? 'Nadi Pay' : (p || '—')
+const statusPill = (s) => {
+  const cls = ['ACTIVE','ACCEPTED','SETTLED','PROCESSED','SIMULATED','OPEN','DONE'].includes(s) ? 'ok'
+    : ['PENDING','QUEUED'].includes(s) ? 'wait'
+    : ['REJECTED','CANCELLED','REFUNDED','ARCHIVED','SUSPENDED','DISCONNECTED'].includes(s) ? 'bad' : 'info'
+  return `<span class="pill ${cls}">${esc(s || '—')}</span>`
 }
-const wallet = { payer: null, agent: null, payee: null, attestor: null, arbiter: null }
+const TOKEN_KEY = 'amanat_admin_token'
+let token = localStorage.getItem(TOKEN_KEY) || ''
+let state = { view: 'overview', overview: null, rows: {}, user: null, userTab: 'summary', security: null, activity: [] }
 
-function canonical(value) {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value)
-  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
-  const sorted = {}
-  Object.keys(value).sort().forEach((key) => { if (value[key] !== undefined) sorted[key] = value[key] })
-  return '{' + Object.keys(sorted).map((key) => JSON.stringify(key) + ':' + canonical(sorted[key])).join(',') + '}'
+function toast(message, bad = false) {
+  const el = $('toast')
+  el.textContent = message
+  el.className = 'toast show' + (bad ? ' bad' : '')
+  clearTimeout(toast.t)
+  toast.t = setTimeout(() => { el.className = 'toast' }, 3000)
 }
-const payload = (domain, fields) => domain + ':' + canonical(fields)
-const toB64 = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)))
-const fromB64 = (text) => {
-  const binary = atob(text), bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  return bytes.buffer
+function showError(message) {
+  $('appErr').textContent = message || ''
+  $('appErr').style.display = message ? 'block' : 'none'
 }
-async function sha256hex(text) {
-  const digest = await crypto.subtle.digest('SHA-256', enc.encode(text))
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+function flash(message) {
+  $('flash').textContent = message || ''
+  $('flash').style.display = message ? 'block' : 'none'
+  if (message) setTimeout(() => { $('flash').style.display = 'none' }, 4200)
 }
-async function hashId(domain, fields) { return sha256hex(payload(domain, fields)) }
-async function sign(domain, fields, privateKeyB64) {
-  const key = await crypto.subtle.importKey('pkcs8', fromB64(privateKeyB64), { name: 'Ed25519' }, false, ['sign'])
-  const signature = await crypto.subtle.sign('Ed25519', key, enc.encode(payload(domain, fields)))
-  return toB64(signature)
-}
-const parseJson = (text, fallback) => { try { return JSON.parse(text) } catch { return fallback } }
-const commaList = (text) => text.split(',').map((s) => s.trim()).filter(Boolean)
 
 async function api(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: { 'content-type': 'application/json', 'x-admin-token': token(), ...(options.headers || {}) },
-  })
-  const body = await response.json()
-  if (!response.ok) throw new Error(body.error?.message || `HTTP ${response.status}`)
-  return body
+  const headers = { 'x-admin-token': token, ...(options.headers || {}) }
+  if (options.body) headers['content-type'] = 'application/json'
+  const res = await fetch(path, { method: options.method || 'GET', headers, body: options.body ? JSON.stringify(options.body) : undefined })
+  let data = null
+  try { data = await res.json() } catch { data = null }
+  if (!res.ok) {
+    if (res.status === 401) lock()
+    throw new Error(data?.error?.message || `Request failed (${res.status})`)
+  }
+  return data
 }
-const show = (id, value) => $(id).textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
-const short = (value, n = 14) => value ? String(value).slice(0, n) + '…' : '—'
 
-async function refresh() {
-  status('refreshing…')
+function lock() {
+  token = ''
+  localStorage.removeItem(TOKEN_KEY)
+  $('shellView').classList.add('hidden')
+  $('loginView').classList.remove('hidden')
+}
+async function unlock() {
+  const value = $('tokenInput').value.trim()
+  if (!value) { $('loginErr').textContent = 'Token required'; $('loginErr').style.display = 'block'; return }
+  token = value
   try {
-    const [overview, rails, mandates, charges, locks, receipts, disclosures, consent, audit,
-      emandates, disputes, reconciliation, privacy, security, notices,
-      gwOverview, gwUsers, gwConnections, gwIdentities, gwLinks, gwProducts, gwCustomers,
-      gwPayments, gwSettlements, gwPayouts, gwApiKeys, gwWebhooks, gwEvents] = await Promise.all([
-      api('/api/admin/overview'), api('/api/rails'), api('/api/admin/mandates'),
-      api('/api/admin/charges'), api('/api/admin/locks'), api('/api/admin/receipts'),
-      api('/api/admin/disclosures'), api('/api/admin/consent-ledger?limit=15'), api('/api/admin/audit?limit=15'),
-      api('/api/admin/emandates'), api('/api/admin/disputes'), api('/api/admin/reconciliation'),
-      api('/api/admin/privacy'), api('/api/admin/security'), api('/api/privacy/notices'),
-      api('/api/admin/gateway/overview'), api('/api/admin/gateway/users'),
-      api('/api/admin/gateway/connections'), api('/api/admin/gateway/identities'),
-      api('/api/admin/gateway/links'), api('/api/admin/gateway/products'),
-      api('/api/admin/gateway/customers'), api('/api/admin/gateway/payments'),
-      api('/api/admin/gateway/settlements'), api('/api/admin/gateway/payouts'),
-      api('/api/admin/gateway/api-keys'), api('/api/admin/gateway/webhooks'),
-      api('/api/admin/gateway/events'),
-    ])
-    show('overview', Object.entries(overview).map(([k, v]) => `${k}: ${v}`).join('\n'))
-    show('rails', rails.map(r => `${r.id.padEnd(11)} fee=${String(r.fee_paise).padStart(4)}p zero_fee=${r.zero_fee} real=${r.real}`).join('\n'))
-    show('mandates', mandates.map(m => `${short(m.id,18)} ${m.state.padEnd(9)} agent=${m.agent_id ? short(m.agent_id,12) : '—'}`).join('\n') || 'none')
-    show('charges', charges.map(c => `${short(c.id,18)} ${c.state.padEnd(10)} ${String(c.amount_paise/100).padStart(7)}₹ rail=${c.rail} fee=${c.fee_paise}p`).join('\n') || 'none')
-    show('locks', locks.map(l => `${short(l.id,18)} ${l.state.padEnd(10)} partner=${short(l.partner_ref,26)}`).join('\n') || 'none')
-    show('receipts', receipts.map(r => `${short(r.id,18)} ${String(r.amount_paise/100).padStart(7)}₹ fee=${r.fee_paise}p rail=${r.rail}`).join('\n') || 'none')
-    show('disclosures', disclosures.map(d => `${short(d.id,18)} receipt=${short(d.receipt_id,14)} holder=${d.holder}`).join('\n') || 'none')
-    show('consent', consent.map(e => `#${e.seq} ${e.action} → ${short(e.target,16)} @ ${new Date(e.ts).toLocaleTimeString()}`).join('\n') || 'none')
-    show('audit', audit.map(e => `#${e.seq} ${e.action} → ${short(e.target,16)} @ ${new Date(e.ts).toLocaleTimeString()}`).join('\n') || 'none')
-    show('emandates', emandates.map(e => `${short(e.id,18)} ${e.state.padEnd(10)} cap=${String(e.amount_cap_paise/100).padStart(7)}₹ seq=${e.sequence_num} attempts=${e.attempt_count}`).join('\n') || 'none')
-    show('disputes', disputes.map(d => `${short(d.id,18)} ${d.state.padEnd(8)} ${d.decision || '—'} ${short(d.settlement_id,14)}`).join('\n') || 'none')
-    show('reconciliation', reconciliation.map(r => `${short(r.id,18)} ${r.period} expected=${r.expected_count} actual=${r.actual_count}`).join('\n') || 'none')
-    show('privacy', Object.entries(privacy).map(([k, v]) => `${k}: ${v}`).join('\n'))
-    show('security', `kill_switch: ${security.kill_switch}\npeak hours: ${security.peak_hour_policy.blocked_windows.join(', ')}`)
-    show('gwOverview', Object.entries(gwOverview).map(([k, v]) => `${k}: ${v}`).join('\n'))
-    show('gwUsers', gwUsers.map(u => `${short(u.id,18)} ${u.role.padEnd(8)} ${u.name} ${u.phone} ${u.state} kyc=${u.kyc_state || '—'}`).join('\n') || 'none')
-    show('gwConnections', gwConnections.map(c => `${short(c.id,18)} ${c.provider.padEnd(10)} ${c.user_name} ${c.account_ref_masked} ${c.state} source=${c.source || 'SEED'}`).join('\n') || 'none')
-    show('gwIdentities', gwIdentities.map(i => `${short(i.id,18)} ${i.provider.padEnd(10)} ${i.phone} ${i.holder_name} ${i.state} source=${i.source || 'SEED'} verified=${i.verified}`).join('\n') || 'none')
-    show('gwLinks', gwLinks.map(l => `${short(l.id,18)} ${l.state.padEnd(7)} ${String(l.amount_paise/100).padStart(7)}₹ ${l.product_name} ${l.settlement_provider} customer=${l.customer_id ? short(l.customer_id,12) : '—'}`).join('\n') || 'none')
-    show('gwProducts', gwProducts.map(p => `${short(p.id,18)} ${p.state.padEnd(8)} ${String(p.amount_paise/100).padStart(7)}₹ ${p.name} merchant=${short(p.merchant_id,14)}`).join('\n') || 'none')
-    show('gwCustomers', gwCustomers.map(c => `${short(c.id,18)} ${c.name} ${c.phone || '—'} ${c.email || '—'} merchant=${short(c.merchant_id,14)}`).join('\n') || 'none')
-    show('gwPayments', gwPayments.map(p => `${short(p.id,18)} ${p.state.padEnd(8)} ${String(p.amount_paise/100).padStart(7)}₹ ${p.provider} ${short(p.rail_ref,24)}`).join('\n') || 'none')
-    show('gwSettlements', gwSettlements.map(s => `${short(s.id,18)} ${s.state.padEnd(8)} ${String(s.amount_paise/100).padStart(7)}₹ ${s.provider}`).join('\n') || 'none')
-    show('gwPayouts', gwPayouts.map(p => `${short(p.id,18)} ${p.state.padEnd(9)} ${String(p.amount_paise/100).padStart(7)}₹ ${p.provider} ${short(p.rail_ref,24)}`).join('\n') || 'none')
-    show('gwApiKeys', gwApiKeys.map(k => `${short(k.id,18)} ${k.state.padEnd(8)} ${k.label} ${k.key_id} last_used=${k.last_used_at ? new Date(k.last_used_at).toLocaleString() : 'never'}`).join('\n') || 'none')
-    show('gwWebhooks', gwWebhooks.map(w => `${short(w.id,18)} ${w.state.padEnd(8)} ${w.url} events=${w.events.join(',')}`).join('\n') || 'none')
-    show('gwEvents', gwEvents.map(e => `${short(e.id,18)} ${e.event_type.padEnd(22)} → ${e.target_app} [${e.state}]`).join('\n') || 'none')
-    const noticeSelect = $('privNotice')
-    const keepNotice = noticeSelect.value
-    noticeSelect.innerHTML = ''
-    for (const notice of notices) {
-      const option = document.createElement('option'); option.value = notice.id
-      option.textContent = `v${notice.version} ${short(notice.text, 32)}`; noticeSelect.appendChild(option)
-    }
-    if (notices.some(n => n.id === keepNotice)) noticeSelect.value = keepNotice
-    status('ready')
-  } catch (error) { status('error: ' + error.message) }
-}
-
-function refreshWalletSelects() {
-  const specs = [
-    ['mPayer', ['payer']],
-    ['mAgent', ['agent']],
-    ['aAttestor', ['attestor']],
-    ['cCaller', ['payer', 'agent']],
-    ['ePayer', ['payer']],
-    ['disOpener', ['payer', 'payee']],
-    ['disArbiter', ['arbiter']],
-    ['privPrincipal', ['payer']],
-  ]
-  for (const [selectId, roles] of specs) {
-    const select = $(selectId)
-    const keep = select.value
-    select.innerHTML = ''
-    const entries = roles.filter((role) => wallet[role]).map((role) => [role, wallet[role]])
-    if (!entries.length) {
-      const option = document.createElement('option'); option.value = ''; option.textContent = 'no key generated yet'; select.appendChild(option)
-    }
-    for (const [name, entry] of entries) {
-      const option = document.createElement('option'); option.value = name
-      option.textContent = `${name} (${entry.id})`; select.appendChild(option)
-    }
-    if (entries.some(([name]) => name === keep)) select.value = keep
+    await api('/api/admin/gateway/overview')
+    localStorage.setItem(TOKEN_KEY, token)
+    $('loginErr').style.display = 'none'
+    $('loginView').classList.add('hidden')
+    $('shellView').classList.remove('hidden')
+    await loadAll()
+    render()
+  } catch (error) {
+    $('loginErr').textContent = error.message
+    $('loginErr').style.display = 'block'
   }
 }
 
-$('refresh').onclick = refresh
-$('chains').onclick = async () => {
-  try { const result = await api('/api/admin/chains'); work(result); status(result.ok ? 'chains valid' : 'CHAIN FAILURE') }
-  catch (error) { status('error: ' + error.message) }
-}
-$('demo').onclick = async () => {
-  status('running demo…')
-  try {
-    const result = await api('/api/demo/run', { method: 'POST', body: '{}' })
-    work({
-      demo_id: result.demo_id, charge_state: result.charge_state, lock_state: result.lock_state,
-      rail_ref: result.settlement_rail_ref, fee_paise: result.fee_paise,
-      receipt_verified: result.receipt_verified, post_revocation_decision: result.post_revocation_decision,
-      chains_ok: result.chains.ok, receipt_id: result.receipt_id,
-    })
-    status('demo complete')
-    await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('genkey').onclick = async () => {
-  try {
-    const role = $('role').value
-    const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])
-    const pub = toB64(await crypto.subtle.exportKey('spki', pair.publicKey))
-    const priv = toB64(await crypto.subtle.exportKey('pkcs8', pair.privateKey))
-    const id = `${role}_${crypto.randomUUID().slice(0, 8)}`
-    await api('/api/principals', {
-      method: 'POST',
-      body: JSON.stringify({ id, type: role === 'arbiter' ? 'attestor' : role, public_key: pub,
-        ...(role === 'attestor' ? { trust_domain: 'browser' } : role === 'arbiter' ? { trust_domain: 'arbiter' } : {}) }),
-    })
-    wallet[role] = { id, pub, priv }
-    $('principalId').value = id
-    $('pubKey').value = pub
-    $('privKey').value = priv
-    $('walletStatus').textContent = `${role} key registered. Private key is shown once and kept only in this page.`
-    refreshWalletSelects()
-    work({ role, id, public_key_fingerprint: (await sha256hex(pub)).slice(0, 16) })
-  } catch (error) { status('error: ' + error.message); work(error.message) }
+const TITLES = {
+  overview: ['Overview', 'Platform state, identity matching and money movement'],
+  activity: ['Activity', 'Every operator and partner action recorded in the audit chain'],
+  balances: ['Balances', 'Wallet balances and merchant collections'],
+  users: ['Users', 'Amanat accounts, states and connection posture'],
+  'partner-accounts': ['Partner accounts', 'SNSX Bank / Nadi Pay registrations in the local bridge'],
+  connections: ['Connections', 'Accepted partner links only'],
+  requests: ['Connection requests', 'Pending, accepted, rejected and cancelled'],
+  payments: ['Payments', 'Every payment with payer and merchant connection attribution'],
+  settlements: ['Settlements', 'Partner-account settlement records'],
+  payouts: ['Payouts', 'Payouts routed only to accepted partner connections'],
+  links: ['Payment links', 'Settlement account snapshots per link'],
+  products: ['Products', 'Merchant catalogue'],
+  customers: ['Customers', 'Merchant customer directory'],
+  events: ['App events', 'Queued partner-app notifications (local only)'],
+  controls: ['Controls', 'Kill switch, chain verification, exports and operator actions'],
+  user: ['User detail', 'Profile, wallet, connections, activity and controls'],
 }
 
-$('createMandate').onclick = async () => {
+async function loadAll() {
+  const [overview, security] = await Promise.all([
+    api('/api/admin/gateway/overview'),
+    api('/api/admin/security'),
+  ])
+  state.overview = overview
+  state.security = security
+}
+
+async function loadView(view) {
+  showError('')
+  if (view === 'overview') { await loadAll(); return }
+  if (view === 'controls') { await loadAll(); return }
+  if (view === 'activity') { state.activity = await api('/api/admin/gateway/activity?limit=300'); return }
+  if (view === 'balances') { state.rows.balances = await api('/api/admin/gateway/balances'); return }
+  if (view === 'user') return
+  state.rows[view] = await api('/api/admin/gateway/' + view)
+}
+
+async function go(view, extra) {
+  state.view = view
+  state.userTab = extra?.tab || state.userTab
+  document.querySelectorAll('#nav [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === view))
+  const [title, sub] = TITLES[view] || TITLES.overview
+  $('viewTitle').textContent = title
+  $('viewSub').textContent = sub
   try {
-    const role = $('mPayer').value, key = wallet[role]
-    if (!key) throw new Error('generate a payer key first')
-    const fields = {
-      v: 1, kind: 'amanat-mandate', payer: key.id,
-      agent_id: $('mAgent').value || null, parent_id: null,
-      payee_scope: { type: $('mScopeType').value, value: $('mScopeValue').value || null },
-      per_txn_cap_paise: Math.round(Number($('mPerTxn').value) * 100),
-      total_cap_paise: Math.round(Number($('mTotal').value) * 100),
-      valid_until: Date.now() + Number($('mHours').value) * 3600_000,
-      conditions: parseJson($('mConditions').value, []),
-      delegable: $('mDelegable').checked, version: 1,
-      nonce: crypto.randomUUID(), created_at: Date.now(),
+    await loadView(view)
+    render()
+  } catch (error) {
+    showError(error.message)
+  }
+}
+
+function render() {
+  const root = $('viewRoot')
+  if (state.view === 'overview') root.innerHTML = viewOverview()
+  else if (state.view === 'activity') root.innerHTML = viewActivity()
+  else if (state.view === 'balances') root.innerHTML = viewBalances()
+  else if (state.view === 'users') root.innerHTML = viewUsers()
+  else if (state.view === 'partner-accounts') root.innerHTML = viewPartnerAccounts()
+  else if (state.view === 'connections') root.innerHTML = viewConnections()
+  else if (state.view === 'requests') root.innerHTML = viewRequests()
+  else if (state.view === 'payments') root.innerHTML = viewPayments()
+  else if (state.view === 'settlements') root.innerHTML = viewSettlements()
+  else if (state.view === 'payouts') root.innerHTML = viewPayouts()
+  else if (state.view === 'links') root.innerHTML = viewLinks()
+  else if (state.view === 'products') root.innerHTML = viewProducts()
+  else if (state.view === 'customers') root.innerHTML = viewCustomers()
+  else if (state.view === 'events') root.innerHTML = viewEvents()
+  else if (state.view === 'controls') root.innerHTML = viewControls()
+  else if (state.view === 'user') root.innerHTML = viewUser()
+  bind()
+}
+
+function stat(label, value, note = '') {
+  return `<div class="stat"><span>${esc(label)}</span><b>${value}</b>${note ? `<div class="tiny">${note}</div>` : ''}</div>`
+}
+
+/* ------------------------------- Overview ------------------------------- */
+function viewOverview() {
+  const o = state.overview
+  const s = state.security || {}
+  return `
+    <div class="banner">${esc(o.sandbox_notice)}</div>
+    <div class="grid g4">
+      ${stat('Amanat users', o.users, `${o.merchants} merchants · ${o.customers} customers`)}
+      ${stat('Partner accounts', o.partner_accounts, `${o.connections} accepted connections`)}
+      ${stat('Pending requests', o.pending_requests, `${o.accepted_requests} accepted · ${o.rejected_requests} rejected`)}
+      ${stat('Settled volume', money(o.settled_paise), `${o.payments} payments · ${money(o.refunded_paise)} refunded`)}
+      ${stat('Payouts', money(o.payouts_paise), 'accepted connections only')}
+      ${stat('Wallet balance', money(o.wallet_balance_paise), 'closed-loop sandbox credits')}
+      ${stat('Open links', o.open_links, `${o.products} products · ${o.gateway_customers} customers`)}
+      ${stat('Queued app events', o.queued_app_events, 'no outbound network calls')}
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card">
+        <h2>Identity posture</h2>
+        <div class="kv">
+          <span>Phone-matched rule</span><span>strict equality, no manual entry</span>
+          <span>Legacy seed / self-declared</span><span>${o.legacy_identities} archived rows</span>
+          <span>Archived partner identities</span><span>${o.archived_identities}</span>
+          <span>Suspended users</span><span>${o.suspended_users}</span>
+          <span>Cancelled requests</span><span>${o.cancelled_requests}</span>
+        </div>
+        <div class="divider"></div>
+        <h3>Safety state</h3>
+        <div class="row">
+          <span class="pill ${s.kill_switch === 'ON' ? 'bad' : 'ok'}">Kill switch ${esc(s.kill_switch || '—')}</span>
+          <span class="pill info">Peak-hour ${esc(s.peak_hour_policy || '—')}</span>
+          <span class="pill">Sandbox only</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Operator shortcuts</h2>
+        <div class="quick">
+          <a href="#" data-go="requests">Review pending connection requests →</a>
+          <a href="#" data-go="users">Open user records and controls →</a>
+          <a href="#" data-go="balances">Inspect wallet and collection balances →</a>
+          <a href="#" data-go="activity">Audit every action →</a>
+          <a href="#" data-go="controls">Kill switch, exports and override →</a>
+        </div>
+        <div class="divider"></div>
+        <h3>Partner surface</h3>
+        <p class="sub">The partner app is the only place a connection request can be accepted or rejected. The operator console can cancel, disconnect or archive, but cannot forge acceptance.</p>
+        <a class="btn ghost sm" href="/partner" target="_blank">Open partner app ↗</a>
+      </div>
+    </div>`
+}
+
+/* ------------------------------- Activity ------------------------------- */
+function viewActivity() {
+  const rows = state.activity || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Audit chain</h2><span class="pill">${rows.length} events</span></div>
+    <p class="sub">Newest first. Hash-chained locally; verify integrity from Controls.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Seq</th><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Meta</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td class="mono">${esc(r.seq)}</td><td class="muted">${when(r.ts)}</td>
+        <td class="mono">${esc(short(r.actor, 26))}</td><td>${esc(r.action)}</td>
+        <td class="mono">${esc(short(r.target, 26))}</td>
+        <td><details><summary class="tiny muted">view</summary><pre>${esc(r.meta_json || '{}')}</pre></details></td>
+      </tr>`).join('') : '<tr><td colspan="6"><div class="empty">No activity</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+/* ------------------------------- Balances ------------------------------- */
+function viewBalances() {
+  const rows = state.rows.balances || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Wallet and collection balances</h2><span class="pill">${rows.length} users</span></div>
+    <p class="sub">Sandbox credits only. No real money is held or moved.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>User</th><th>Role</th><th>Wallet</th><th>Collected</th><th>Paid</th><th>Payouts</th><th>Connections</th><th>Pending</th><th></th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td><b>${esc(r.business_name || r.name)}</b><div class="tiny muted mono">${esc(r.phone)}</div></td>
+        <td>${esc(r.role)}</td><td><b>${money(r.balance_paise)}</b></td><td>${money(r.collected_paise)}</td>
+        <td>${money(r.paid_paise)}</td><td>${money(r.payouts_paise)}</td><td>${r.connections}</td><td>${r.pending_requests}</td>
+        <td><button class="btn ghost sm" data-user="${esc(r.id)}">Open</button></td>
+      </tr>`).join('') : '<tr><td colspan="9"><div class="empty">No balances</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+/* ------------------------------- Users ---------------------------------- */
+function viewUsers() {
+  const rows = state.rows.users || []
+  return `<div class="card">
+    <div class="row between">
+      <h2 style="margin:0">User records</h2>
+      <input class="search" id="userSearch" placeholder="Search name, phone, business…" />
+    </div>
+    <p class="sub">Open a user for wallet, ledger, matching partner accounts, connections, requests, payments, payouts and audit.</p>
+    <div class="table-wrap" style="margin-top:10px"><table id="usersTable">
+      <thead><tr><th>Name</th><th>Phone</th><th>Role</th><th>State</th><th>KYC</th><th>Created</th><th></th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr data-search="${esc((r.name + ' ' + r.phone + ' ' + (r.business_name || '')).toLowerCase())}">
+        <td><b>${esc(r.business_name || r.name)}</b><div class="tiny muted">${esc(r.name)}</div></td>
+        <td class="mono">${esc(r.phone)}</td><td>${esc(r.role)}</td><td>${statusPill(r.state)}</td><td>${esc(r.kyc_state)}</td>
+        <td class="muted">${when(r.created_at)}</td><td><button class="btn ghost sm" data-user="${esc(r.id)}">Open</button></td>
+      </tr>`).join('') : '<tr><td colspan="7"><div class="empty">No users</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+async function openUser(id) {
+  try {
+    state.user = await api('/api/admin/gateway/users/' + encodeURIComponent(id))
+    state.userTab = 'summary'
+    await go('user')
+  } catch (error) { toast(error.message, true) }
+}
+
+function viewUser() {
+  const u = state.user
+  if (!u) return '<div class="empty">Select a user.</div>'
+  const user = u.user
+  const tabs = ['summary', 'connections', 'requests', 'money', 'activity']
+  return `<div class="card">
+    <div class="row between">
+      <div><h2 style="margin:0">${esc(user.business_name || user.name)}</h2>
+        <div class="sub">${esc(user.name)} · <span class="mono">${esc(user.phone_masked)}</span> · ${esc(user.role)} · ${statusPill(user.state)}</div></div>
+      <div class="row">
+        <button class="btn ghost sm" data-go="users">Back to users</button>
+        ${user.state === 'ACTIVE'
+          ? `<button class="btn danger sm" data-action="suspend-user" data-user="${esc(user.id)}">Suspend user</button>`
+          : `<button class="btn primary sm" data-action="reactivate-user" data-user="${esc(user.id)}">Reactivate user</button>`}
+      </div>
+    </div>
+    <div class="tabbar" style="margin-top:12px">${tabs.map((t) => `<button data-usertab="${t}" class="${state.userTab === t ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div id="userTabBody">${userTabBody(u)}</div>
+  </div>`
+}
+
+function userTabBody(u) {
+  const user = u.user
+  if (state.userTab === 'summary') {
+    return `<div class="grid g2">
+      <div>
+        <h3>Profile</h3>
+        <div class="kv">
+          <span>User ID</span><span class="mono">${esc(user.id)}</span>
+          <span>Phone</span><span class="mono">${esc(user.phone_masked)}</span>
+          <span>Email</span><span>${esc(user.email || '—')}</span>
+          <span>Business</span><span>${esc(user.business_name || '—')}</span>
+          <span>Role</span><span>${esc(user.role)}</span>
+          <span>State</span><span>${statusPill(user.state)}</span>
+          <span>KYC</span><span>${statusPill(user.kyc_state)}</span>
+          <span>Created</span><span>${when(user.created_at)}</span>
+          <span>Wallet</span><span><b>${money(u.wallet.balance_paise)}</b></span>
+        </div>
+      </div>
+      <div>
+        <h3>Phone-matched partner accounts</h3>
+        <div class="list">${u.matching_partner_accounts.length ? u.matching_partner_accounts.map((a) => `<div class="item">
+          <div class="head"><b>${esc(a.provider_label)} · ${esc(a.account_ref_masked)}</b>${statusPill(a.state)}</div>
+          <div class="tiny muted">${esc(a.holder_name)} · ${esc(a.phone_masked)} · ${esc(a.source)} · registered ${when(a.partner_registered_at)}</div>
+        </div>`).join('') : '<div class="empty">No partner account registered with this phone.</div>'}</div>
+        <div class="divider"></div>
+        <h3>Accepted connections</h3>
+        <div class="list">${u.connections.length ? u.connections.map((c) => `<div class="item">
+          <div class="head"><b>${esc(c.provider_label)} · ${esc(c.account_ref_masked)}</b>${statusPill('ACCEPTED')}</div>
+          <div class="tiny muted">accepted ${when(c.accepted_at)} · request ${esc(c.request_id || '—')}</div>
+        </div>`).join('') : '<div class="empty">No accepted connection.</div>'}</div>
+      </div>
+    </div>`
+  }
+  if (state.userTab === 'connections') {
+    return `<div class="table-wrap"><table><thead><tr><th>Provider</th><th>Account</th><th>Accepted</th><th>Request</th><th></th></tr></thead><tbody>
+      ${u.connections.length ? u.connections.map((c) => `<tr><td>${esc(c.provider_label)}</td><td class="mono">${esc(c.account_ref_masked)}</td>
+        <td>${when(c.accepted_at)}</td><td class="mono">${esc(c.request_id || '—')}</td>
+        <td><button class="btn danger sm" data-action="disconnect-connection" data-connection="${esc(c.id)}">Disconnect</button></td></tr>`).join('')
+        : '<tr><td colspan="5"><div class="empty">No accepted connections</div></td></tr>'}
+    </tbody></table></div>`
+  }
+  if (state.userTab === 'requests') {
+    return `<div class="table-wrap"><table><thead><tr><th>Request</th><th>Provider</th><th>Account</th><th>Status</th><th>Requested</th><th>Decided</th><th></th></tr></thead><tbody>
+      ${u.connection_requests.length ? u.connection_requests.map((r) => `<tr>
+        <td class="mono">${esc(r.request_ref)}</td><td>${esc(r.provider_label)}</td><td class="mono">${esc(r.account_ref_masked)}</td>
+        <td>${statusPill(r.status)}</td><td class="muted">${when(r.requested_at)}</td><td class="muted">${when(r.decided_at)}</td>
+        <td>${r.status === 'PENDING' ? `<button class="btn danger sm" data-action="cancel-request" data-request="${esc(r.id)}">Cancel</button>` : ''}</td>
+      </tr>`).join('') : '<tr><td colspan="7"><div class="empty">No connection requests</div></td></tr>'}
+    </tbody></table></div>`
+  }
+  if (state.userTab === 'money') {
+    return `<div class="grid g2">
+      <div><h3>Ledger</h3><div class="table-wrap"><table><thead><tr><th>When</th><th>Delta</th><th>Reason</th><th>Ref</th></tr></thead><tbody>
+        ${u.ledger.length ? u.ledger.map((l) => `<tr><td class="muted">${when(l.created_at)}</td>
+          <td style="color:${l.delta_paise >= 0 ? 'var(--mint)' : 'var(--red)'}">${l.delta_paise >= 0 ? '+' : ''}${money(l.delta_paise)}</td>
+          <td>${esc(l.reason)}</td><td class="mono">${esc(short(l.ref_id, 20))}</td></tr>`).join('')
+          : '<tr><td colspan="4"><div class="empty">No ledger entries</div></td></tr>'}
+      </tbody></table></div></div>
+      <div><h3>Payments</h3><div class="table-wrap"><table><thead><tr><th>When</th><th>Product</th><th>Amount</th><th>State</th></tr></thead><tbody>
+        ${u.payments.length ? u.payments.map((p) => `<tr><td class="muted">${when(p.created_at)}</td><td>${esc(p.product_name)}</td>
+          <td>${money(p.amount_paise)}</td><td>${statusPill(p.state)}</td></tr>`).join('')
+          : '<tr><td colspan="4"><div class="empty">No payments</div></td></tr>'}
+      </tbody></table></div></div>
+      <div><h3>Payouts</h3><div class="table-wrap"><table><thead><tr><th>When</th><th>Amount</th><th>Provider</th><th>Account</th><th>State</th></tr></thead><tbody>
+        ${u.payouts.length ? u.payouts.map((p) => `<tr><td class="muted">${when(p.created_at)}</td><td>${money(p.amount_paise)}</td>
+          <td>${esc(providerLabel(p.provider))}</td><td class="mono">${esc(short(p.account_ref || '—', 22))}</td><td>${statusPill(p.state)}</td></tr>`).join('')
+          : '<tr><td colspan="5"><div class="empty">No payouts</div></td></tr>'}
+      </tbody></table></div></div>
+      <div><h3>Links</h3><div class="table-wrap"><table><thead><tr><th>Product</th><th>Amount</th><th>State</th><th>Settlement</th></tr></thead><tbody>
+        ${u.links.length ? u.links.map((l) => `<tr><td>${esc(l.product_name)}</td><td>${money(l.amount_paise)}</td>
+          <td>${statusPill(l.state)}</td><td class="mono">${esc(l.settlement_account_ref_masked || '—')}</td></tr>`).join('')
+          : '<tr><td colspan="4"><div class="empty">No links</div></td></tr>'}
+      </tbody></table></div></div>
+    </div>`
+  }
+  return `<div class="table-wrap"><table><thead><tr><th>Seq</th><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Meta</th></tr></thead><tbody>
+    ${u.audit.length ? u.audit.map((a) => `<tr><td class="mono">${esc(a.seq)}</td><td class="muted">${when(a.ts)}</td>
+      <td class="mono">${esc(short(a.actor, 24))}</td><td>${esc(a.action)}</td><td class="mono">${esc(short(a.target, 24))}</td>
+      <td><details><summary class="tiny muted">view</summary><pre>${esc(JSON.stringify(a.meta, null, 2))}</pre></details></td></tr>`).join('')
+      : '<tr><td colspan="6"><div class="empty">No audit entries</div></td></tr>'}
+  </tbody></table></div>`
+}
+
+/* --------------------------- Partner accounts --------------------------- */
+function viewPartnerAccounts() {
+  const rows = state.rows['partner-accounts'] || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Partner account registry</h2><span class="pill">${rows.length} accounts</span></div>
+    <p class="sub">Local SNSX Bank / Nadi Pay bridge registrations. Amanat users can only see rows whose phone equals their own.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Provider</th><th>Account</th><th>Holder</th><th>Phone</th><th>State</th><th>Registered</th><th>Last login</th><th></th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td>${esc(providerLabel(r.provider))}</td><td class="mono">${esc(r.account_ref_masked)}</td>
+        <td>${esc(r.holder_name)}</td><td class="mono">${esc(r.phone)}</td><td>${statusPill(r.state)}</td>
+        <td class="muted">${when(r.partner_registered_at)}</td><td class="muted">${when(r.last_login_at)}</td>
+        <td>${r.state === 'ACTIVE' ? `<button class="btn danger sm" data-action="archive-partner-account" data-external="${esc(r.id)}">Archive</button>` : ''}</td>
+      </tr>`).join('') : '<tr><td colspan="8"><div class="empty">No partner accounts</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+/* ------------------------------ Connections ----------------------------- */
+function viewConnections() {
+  const rows = state.rows.connections || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Accepted connections</h2><span class="pill">${rows.length} rows</span></div>
+    <p class="sub">A row exists only after the partner app accepted the request. Disconnecting immediately removes settlement/payer eligibility.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>User</th><th>Provider</th><th>Account</th><th>State</th><th>Accepted</th><th>Request</th><th></th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td><b>${esc(r.business_name || r.user_name)}</b><div class="tiny muted mono">${esc(short(r.user_id, 18))}</div></td>
+        <td>${esc(providerLabel(r.provider))}</td><td class="mono">${esc(r.account_ref_masked)}</td>
+        <td>${statusPill(r.state)}</td><td class="muted">${when(r.accepted_at || r.connected_at)}</td>
+        <td class="mono">${esc(short(r.request_id || '—', 18))}</td>
+        <td>${r.state === 'ACTIVE' ? `<button class="btn danger sm" data-action="disconnect-connection" data-connection="${esc(r.id)}">Disconnect</button>` : ''}</td>
+      </tr>`).join('') : '<tr><td colspan="7"><div class="empty">No connections</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+/* ------------------------------- Requests ------------------------------- */
+function viewRequests() {
+  const rows = state.rows.requests || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Connection requests</h2><span class="pill">${rows.length} rows</span></div>
+    <p class="sub">Acceptance and rejection are partner-app decisions. Operators may cancel a pending request but cannot mark it accepted.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Request</th><th>User</th><th>Provider</th><th>Account</th><th>Status</th><th>Requested</th><th>Decided</th><th>Reason</th><th></th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td class="mono">${esc(r.request_ref)}</td>
+        <td><b>${esc(r.business_name || r.user_name)}</b><div class="tiny muted mono">${esc(short(r.user_id, 18))}</div></td>
+        <td>${esc(providerLabel(r.provider))}</td><td class="mono">${esc(r.account_ref_masked)}</td>
+        <td>${statusPill(r.status)}</td><td class="muted">${when(r.requested_at)}</td><td class="muted">${when(r.decided_at)}</td>
+        <td class="tiny muted">${esc(r.decision_reason || '—')}</td>
+        <td>${r.status === 'PENDING' ? `<button class="btn danger sm" data-action="cancel-request" data-request="${esc(r.id)}">Cancel</button>` : ''}</td>
+      </tr>`).join('') : '<tr><td colspan="9"><div class="empty">No requests</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+/* ------------------------------- Payments ------------------------------- */
+function viewPayments() {
+  const rows = state.rows.payments || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Payments</h2><span class="pill">${rows.length} rows</span></div>
+    <p class="sub">Every payment records both sides: payer connection and merchant settlement connection.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Payment</th><th>Product</th><th>Amount</th><th>State</th><th>Payer</th><th>Payer connection</th><th>Merchant connection</th><th>Created</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td class="mono">${esc(short(r.id, 18))}<div class="tiny muted">${esc(short(r.rail_ref, 22))}</div></td>
+        <td>${esc(r.product_name)}</td><td><b>${money(r.amount_paise)}</b></td><td>${statusPill(r.state)}</td>
+        <td class="mono">${esc(short(r.payer_id, 16))}</td><td class="mono">${esc(short(r.payer_connection_id || '—', 16))}</td>
+        <td class="mono">${esc(short(r.merchant_connection_id || '—', 16))}</td><td class="muted">${when(r.created_at)}</td>
+      </tr>`).join('') : '<tr><td colspan="8"><div class="empty">No payments</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+function viewSettlements() {
+  const rows = state.rows.settlements || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Settlements</h2><span class="pill">${rows.length} rows</span></div>
+    <p class="sub">Settlement account snapshot and accepted connection for each payment.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Settlement</th><th>Payment</th><th>Merchant</th><th>Amount</th><th>Provider</th><th>Account</th><th>Connection</th><th>State</th><th>Created</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td class="mono">${esc(short(r.id, 18))}</td><td class="mono">${esc(short(r.payment_id, 18))}</td>
+        <td class="mono">${esc(short(r.merchant_id, 16))}</td><td><b>${money(r.amount_paise)}</b></td>
+        <td>${esc(providerLabel(r.provider))}</td><td class="mono">${esc(short(r.account_ref || '—', 22))}</td>
+        <td class="mono">${esc(short(r.connection_id || '—', 18))}</td><td>${statusPill(r.state)}</td><td class="muted">${when(r.created_at)}</td>
+      </tr>`).join('') : '<tr><td colspan="9"><div class="empty">No settlements</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+function viewPayouts() {
+  const rows = state.rows.payouts || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Payouts</h2><span class="pill">${rows.length} rows</span></div>
+    <p class="sub">Payouts are allowed only to accepted partner connections and carry the account snapshot.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Payout</th><th>Merchant</th><th>Amount</th><th>Provider</th><th>Account</th><th>Connection</th><th>State</th><th>Created</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td class="mono">${esc(short(r.id, 18))}<div class="tiny muted">${esc(short(r.rail_ref, 22))}</div></td>
+        <td class="mono">${esc(short(r.merchant_id, 16))}</td><td><b>${money(r.amount_paise)}</b></td>
+        <td>${esc(providerLabel(r.provider))}</td><td class="mono">${esc(short(r.account_ref || '—', 22))}</td>
+        <td class="mono">${esc(short(r.connection_id || '—', 18))}</td><td>${statusPill(r.state)}</td><td class="muted">${when(r.created_at)}</td>
+      </tr>`).join('') : '<tr><td colspan="8"><div class="empty">No payouts</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+function viewLinks() {
+  const rows = state.rows.links || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Payment links</h2><span class="pill">${rows.length} rows</span></div>
+    <p class="sub">New links store the accepted settlement connection and account snapshot used at creation.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Product</th><th>Amount</th><th>Provider</th><th>Settlement account</th><th>State</th><th>Merchant</th><th>Created</th><th>Expires</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td><b>${esc(r.product_name)}</b><div class="tiny muted mono">${esc(r.slug)}</div></td>
+        <td>${money(r.amount_paise)}</td><td>${esc(providerLabel(r.settlement_provider))}</td>
+        <td class="mono">${esc(r.settlement_account_ref_masked || 'legacy — no snapshot')}</td>
+        <td>${statusPill(r.state)}</td><td class="mono">${esc(short(r.merchant_id, 16))}</td>
+        <td class="muted">${when(r.created_at)}</td><td class="muted">${when(r.expires_at)}</td>
+      </tr>`).join('') : '<tr><td colspan="8"><div class="empty">No links</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+function viewProducts() {
+  const rows = state.rows.products || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Products</h2><span class="pill">${rows.length} rows</span></div>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Name</th><th>Amount</th><th>Merchant</th><th>State</th><th>Created</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${money(r.amount_paise)}</td>
+        <td class="mono">${esc(short(r.merchant_id, 18))}</td><td>${statusPill(r.state)}</td><td class="muted">${when(r.created_at)}</td></tr>`).join('')
+        : '<tr><td colspan="5"><div class="empty">No products</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+function viewCustomers() {
+  const rows = state.rows.customers || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Merchant customers</h2><span class="pill">${rows.length} rows</span></div>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Merchant</th><th>Created</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="mono">${esc(r.phone || '—')}</td>
+        <td>${esc(r.email || '—')}</td><td class="mono">${esc(short(r.merchant_id, 18))}</td><td class="muted">${when(r.created_at)}</td></tr>`).join('')
+        : '<tr><td colspan="5"><div class="empty">No customers</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+function viewEvents() {
+  const rows = state.rows.events || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Queued partner-app events</h2><span class="pill">${rows.length} rows</span></div>
+    <p class="sub">Stored locally only. No outbound network call is made to SNSX Bank, Nadi Pay or any external service.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Event</th><th>Target app</th><th>External account</th><th>State</th><th>Created</th><th>Payload</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr><td>${esc(r.event_type)}</td><td>${esc(r.target_app)}</td>
+        <td class="mono">${esc(short(r.external_id || '—', 22))}</td><td>${statusPill(r.state)}</td><td class="muted">${when(r.created_at)}</td>
+        <td><details><summary class="tiny muted">view</summary><pre>${esc(JSON.stringify(r.payload || r.payload_json, null, 2))}</pre></details></td></tr>`).join('')
+        : '<tr><td colspan="6"><div class="empty">No events</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+/* ------------------------------- Controls ------------------------------- */
+function viewControls() {
+  const s = state.security || {}
+  return `<div class="grid g2">
+    <div class="card">
+      <h2>Payment rails</h2>
+      <p class="sub">Kill switch blocks new payments immediately. It does not move or delete funds.</p>
+      <div class="row" style="margin:10px 0">
+        <span class="pill ${s.kill_switch === 'ON' ? 'bad' : 'ok'}">Current: ${esc(s.kill_switch || '—')}</span>
+        <button class="btn ${s.kill_switch === 'ON' ? 'primary' : 'danger'}" id="killToggle">${s.kill_switch === 'ON' ? 'Turn rails back on' : 'Turn kill switch on'}</button>
+      </div>
+      <div class="divider"></div>
+      <h3>Chain integrity</h3>
+      <div id="chainResult" class="sub">Not checked yet.</div>
+      <button class="btn ghost sm" id="verifyChains" style="margin-top:8px">Verify hash chains</button>
+    </div>
+    <div class="card">
+      <h2>Operator override</h2>
+      <p class="sub">Records a dual-control approval. It does not move funds or bypass partner acceptance.</p>
+      <label class="tiny muted">Target</label><input id="overrideTarget" placeholder="user / connection / request id" />
+      <label class="tiny muted" style="display:block;margin-top:8px">Action</label><input id="overrideAction" placeholder="e.g. manual review" />
+      <label class="tiny muted" style="display:block;margin-top:8px">Two distinct approvals (comma separated)</label><input id="overrideApprovals" placeholder="operator-a, operator-b" />
+      <button class="btn ghost" id="overrideBtn" style="margin-top:10px">Record override</button>
+    </div>
+    <div class="card">
+      <h2>Exports</h2>
+      <p class="sub">CSV exports are local files served by the operator API.</p>
+      <div class="quick">
+        <a href="/api/admin/export/audit?token=${encodeURIComponent(token)}">audit.csv</a>
+        <a href="/api/admin/export/receipts?token=${encodeURIComponent(token)}">receipts.csv</a>
+        <a href="/api/admin/export/mandates?token=${encodeURIComponent(token)}">mandates.csv</a>
+        <a href="/api/admin/export/charges?token=${encodeURIComponent(token)}">charges.csv</a>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Legacy rails</h2>
+      <p class="sub">The original Amanat mandate/escrow sandbox remains reachable for inspection. It is separate from the gateway product.</p>
+      <div class="row">
+        <a class="btn ghost sm" href="/api/admin/mandates?token=${encodeURIComponent(token)}" target="_blank">Mandates JSON</a>
+        <a class="btn ghost sm" href="/api/admin/charges?token=${encodeURIComponent(token)}" target="_blank">Charges JSON</a>
+        <a class="btn ghost sm" href="/api/admin/locks?token=${encodeURIComponent(token)}" target="_blank">Locks JSON</a>
+      </div>
+    </div>
+  </div>`
+}
+
+/* ------------------------------- Bindings ------------------------------- */
+function bind() {
+  document.querySelectorAll('[data-go]').forEach((node) => node.onclick = (event) => {
+    event.preventDefault()
+    go(node.dataset.go)
+  })
+  document.querySelectorAll('[data-user]').forEach((node) => node.onclick = () => openUser(node.dataset.user))
+  document.querySelectorAll('[data-usertab]').forEach((node) => node.onclick = () => {
+    state.userTab = node.dataset.usertab
+    render()
+  })
+  document.querySelectorAll('[data-action]').forEach((node) => node.onclick = () => runAction(node))
+  const search = $('userSearch')
+  if (search) search.oninput = () => {
+    const term = search.value.trim().toLowerCase()
+    document.querySelectorAll('#usersTable tbody tr[data-search]').forEach((row) => {
+      row.style.display = !term || row.dataset.search.includes(term) ? '' : 'none'
+    })
+  }
+  const kill = $('killToggle')
+  if (kill) kill.onclick = async () => {
+    try {
+      const on = state.security.kill_switch !== 'ON'
+      await api('/api/admin/kill-switch', { method: 'POST', body: { on, actor: 'operator-console' } })
+      await loadAll()
+      render()
+      flash(`Kill switch ${on ? 'ON' : 'OFF'}`)
+      toast(`Kill switch ${on ? 'enabled' : 'disabled'}`)
+    } catch (error) { toast(error.message, true) }
+  }
+  const chains = $('verifyChains')
+  if (chains) chains.onclick = async () => {
+    try {
+      const result = await api('/api/admin/chains')
+      $('chainResult').innerHTML = result.ok
+        ? `<span class="pill ok">All chains valid</span> <span class="tiny muted">${esc(JSON.stringify(result))}</span>`
+        : `<span class="pill bad">Chain failure</span> <pre>${esc(JSON.stringify(result, null, 2))}</pre>`
+    } catch (error) { toast(error.message, true) }
+  }
+  const override = $('overrideBtn')
+  if (override) override.onclick = async () => {
+    try {
+      const approvals = $('overrideApprovals').value.split(',').map((v) => v.trim()).filter(Boolean)
+      await api('/api/admin/override', { method: 'POST', body: {
+        target: $('overrideTarget').value || 'none',
+        action: $('overrideAction').value || 'unspecified',
+        approvals,
+      } })
+      flash('Dual-control override recorded')
+      toast('Override recorded')
+    } catch (error) { toast(error.message, true) }
+  }
+}
+
+async function runAction(node) {
+  const action = node.dataset.action
+  const labels = {
+    'suspend-user': 'Suspend this user? Active connections are disconnected and pending requests cancelled.',
+    'reactivate-user': 'Reactivate this user?',
+    'disconnect-connection': 'Disconnect this accepted connection? Settlement and payer eligibility stop immediately.',
+    'cancel-request': 'Cancel this pending connection request? The partner app will see it cancelled.',
+    'archive-partner-account': 'Archive this partner account? Its connections are disconnected and pending requests cancelled.',
+  }
+  if (!confirm(labels[action] || 'Run this action?')) return
+  const body = {
+    actor: 'operator-console',
+    user_id: node.dataset.user,
+    connection_id: node.dataset.connection,
+    request_id: node.dataset.request,
+    external_id: node.dataset.external,
+    reason: 'operator console',
+  }
+  node.disabled = true
+  try {
+    await api('/api/admin/gateway/actions/' + action, { method: 'POST', body })
+    flash(action.replace(/-/g, ' ') + ' completed')
+    toast('Action completed')
+    if (state.view === 'user') {
+      state.user = await api('/api/admin/gateway/users/' + encodeURIComponent(body.user_id || state.user.user.id))
+      render()
+    } else {
+      await go(state.view)
     }
-    const signed = { ...fields, id: await hashId(DOMAIN.mandate, fields), sig: await sign(DOMAIN.mandate, fields, key.priv) }
-    const result = await api('/api/mandates', { method: 'POST', body: JSON.stringify(signed) })
-    work(result); $('cMandate').value = result.id; await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
+  } catch (error) {
+    toast(error.message, true)
+    node.disabled = false
+  }
 }
 
-$('createAttestation').onclick = async () => {
-  try {
-    const role = $('aAttestor').value, key = wallet[role]
-    if (!key) throw new Error('generate an attestor key first')
-    const fields = {
-      v: 1, kind: 'amanat-attestation', attestor_id: key.id,
-      claim_type: $('aClaimType').value, subject_ref: $('aSubject').value,
-      payload: parseJson($('aPayload').value, {}), created_at: Date.now(), nonce: crypto.randomUUID(),
-    }
-    const signed = { ...fields, id: await hashId(DOMAIN.attestation, fields), sig: await sign(DOMAIN.attestation, fields, key.priv) }
-    const result = await api('/api/attestations', { method: 'POST', body: JSON.stringify(signed) })
-    work(result)
-    $('cAttestations').value = [$('cAttestations').value, result.id].filter(Boolean).join(', ')
-    $('cInvoice').value = $('cInvoice').value || result.subject_ref
-  } catch (error) { status('error: ' + error.message); work(error.message) }
+$('loginBtn').onclick = unlock
+$('tokenInput').onkeydown = (event) => { if (event.key === 'Enter') unlock() }
+$('logoutBtn').onclick = lock
+$('refreshAll').onclick = async () => {
+  try { await loadAll(); await go(state.view); toast('Refreshed') } catch (error) { toast(error.message, true) }
 }
-
-$('attemptCharge').onclick = async () => {
-  try {
-    const role = $('cCaller').value, key = wallet[role]
-    if (!key) throw new Error('generate the caller key first')
-    const fields = {
-      mandate_id: $('cMandate').value,
-      amount_paise: Math.round(Number($('cAmount').value) * 100),
-      payee: $('cPayee').value, rail: $('cRail').value,
-      invoice_hash: $('cInvoice').value || null,
-      nonce: crypto.randomUUID(), idempotency_key: crypto.randomUUID(),
-    }
-    const body = {
-      ...fields, attestation_ids: commaList($('cAttestations').value), hold: $('cHold').checked,
-      caller: key.id, caller_sig: await sign(DOMAIN.charge, fields, key.priv),
-    }
-    const result = await api('/api/charges', { method: 'POST', body: JSON.stringify(body) })
-    work(result)
-    if (result.lock) $('cReleaseLock').value = result.lock.id
-    if (result.receipt) $('dReceipt').value = result.receipt.id
-    await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
+$('refreshView').onclick = async () => {
+  try { await go(state.view); toast('Refreshed') } catch (error) { toast(error.message, true) }
 }
+document.querySelectorAll('#nav [data-view]').forEach((node) => node.onclick = () => go(node.dataset.view))
 
-$('releaseLock').onclick = async () => {
-  try {
-    const result = await api(`/api/locks/${$('cReleaseLock').value}/release`, { method: 'POST', body: JSON.stringify({ reason: 'released from console' }) })
-    work(result); if (result.receipt) $('dReceipt').value = result.receipt.id; await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
+if (token) {
+  api('/api/admin/gateway/overview').then(async () => {
+    $('loginView').classList.add('hidden')
+    $('shellView').classList.remove('hidden')
+    await loadAll()
+    render()
+  }).catch(() => lock())
+} else {
+  lock()
 }
-
-$('createDisclosure').onclick = async () => {
-  try {
-    const created = await api(`/api/receipts/${$('dReceipt').value}/disclose`, {
-      method: 'POST',
-      body: JSON.stringify({ reveal: commaList($('dReveal').value), holder: $('dHolder').value }),
-    })
-    const verified = await api(`/api/disclosures/${created.id}/verify`)
-    work({ created, verified }); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('killSwitch').onclick = async () => {
-  try {
-    const current = await api('/api/admin/security')
-    const on = current.kill_switch !== 'ON'
-    const result = await api('/api/admin/kill-switch', { method: 'POST', body: JSON.stringify({ on, actor: 'console' }) })
-    work(result); status(`kill switch ${result.kill_switch}`); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('createEmandate').onclick = async () => {
-  try {
-    const role = $('ePayer').value, key = wallet[role]
-    if (!key) throw new Error('generate a payer key first')
-    const fields = {
-      action: 'CREATE', mandate_id: $('eMandate').value,
-      amount_cap_paise: Math.round(Number($('eCap').value)),
-      valid_until: Date.now() + Number($('eHours').value) * 3600_000,
-      frequency: $('eFreq').value, nonce: crypto.randomUUID(), created_at: Date.now(),
-    }
-    const signed = { ...fields, id: await hashId(DOMAIN.emandate, fields), sig: await sign(DOMAIN.emandate, fields, key.priv) }
-    const result = await api('/api/emandates', { method: 'POST', body: JSON.stringify(signed) })
-    $('eId').value = result.id
-    work(result); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('changeEmandateState').onclick = async () => {
-  try {
-    const role = $('ePayer').value, key = wallet[role]
-    if (!key) throw new Error('generate a payer key first')
-    const id = $('eId').value
-    const fields = { action: 'STATE', emandate_id: id, state: $('eState').value, nonce: crypto.randomUUID(), created_at: Date.now(), actor: key.id }
-    const result = await api(`/api/emandates/${id}/state`, {
-      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.emandate, fields, key.priv) }),
-    })
-    work(result); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('openDispute').onclick = async () => {
-  try {
-    const role = $('disOpener').value, key = wallet[role]
-    if (!key) throw new Error('generate a payer or payee key first')
-    const fields = { settlement_id: $('disSettlement').value, opened_by: key.id, reason: $('disReason').value, nonce: crypto.randomUUID(), created_at: Date.now() }
-    const result = await api('/api/disputes', {
-      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.dispute, fields, key.priv) }),
-    })
-    $('disId').value = result.id
-    work(result); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('decideDispute').onclick = async () => {
-  try {
-    const role = $('disArbiter').value, key = wallet[role]
-    if (!key) throw new Error('generate an arbiter key first')
-    const id = $('disId').value
-    const fields = { dispute_id: id, decision: $('disDecision').value, decided_by: key.id, reason: $('disReason').value, nonce: crypto.randomUUID(), created_at: Date.now() }
-    const result = await api(`/api/disputes/${id}/decide`, {
-      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.dispute, fields, key.priv) }),
-    })
-    work(result); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('createNotice').onclick = async () => {
-  try {
-    const result = await api('/api/privacy/notices', {
-      method: 'POST',
-      body: JSON.stringify({ text: $('privNoticeText').value, purposes: commaList($('privPurposes').value), retention_days: Math.round(Number($('privRetention').value)), actor: 'console' }),
-    })
-    work(result); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('recordConsent').onclick = async () => {
-  try {
-    const role = $('privPrincipal').value, key = wallet[role]
-    if (!key) throw new Error('generate a payer key first')
-    const fields = { principal_id: key.id, notice_id: $('privNotice').value, purposes: commaList($('privPurposes').value), nonce: crypto.randomUUID(), created_at: Date.now() }
-    const result = await api('/api/privacy/consents', {
-      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.privacy, fields, key.priv) }),
-    })
-    $('privConsentId').value = result.id
-    work(result); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('withdrawConsent').onclick = async () => {
-  try {
-    const role = $('privPrincipal').value, key = wallet[role]
-    if (!key) throw new Error('generate a payer key first')
-    const id = $('privConsentId').value
-    const fields = { consent_id: id, principal_id: key.id, nonce: crypto.randomUUID(), created_at: Date.now() }
-    const result = await api(`/api/privacy/consents/${id}/withdraw`, {
-      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.privacy, fields, key.priv) }),
-    })
-    work(result); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('openRights').onclick = async () => {
-  try {
-    const role = $('privPrincipal').value, key = wallet[role]
-    if (!key) throw new Error('generate a payer key first')
-    const fields = { principal_id: key.id, request_type: $('privRightType').value, details: { source: 'console' }, nonce: crypto.randomUUID(), created_at: Date.now() }
-    const result = await api('/api/privacy/rights', {
-      method: 'POST', body: JSON.stringify({ ...fields, signature: await sign(DOMAIN.privacy, fields, key.priv) }),
-    })
-    work(result); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-$('runRecon').onclick = async () => {
-  try {
-    const period = $('recPeriod').value || 'console-' + Date.now()
-    const result = await api('/api/reconciliation', {
-      method: 'POST', body: JSON.stringify({ period, partner_lines: parseJson($('recLines').value, []) }),
-    })
-    const verified = await api(`/api/reconciliation/${result.id}/verify`)
-    work({ result, verified }); await refresh()
-  } catch (error) { status('error: ' + error.message); work(error.message) }
-}
-
-document.querySelectorAll('#exports a').forEach(a => a.addEventListener('click', () => {
-  const url = new URL(a.href, window.location.origin)
-  a.href = url.toString() + (url.search ? '&' : '?') + 'token=' + encodeURIComponent(token())
-}))
-refreshWalletSelects()
-refresh()
 </script>
 </body>
 </html>

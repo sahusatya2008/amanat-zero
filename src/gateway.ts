@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomUUID } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { canonical, DOMAIN, sha256 } from './crypto.ts'
 import { AppError, appendAudit, killSwitchOn, signAsServer, verifyAsServer } from './core.ts'
 import { many, one, run, transaction } from './db.ts'
@@ -6,8 +6,15 @@ import { many, one, run, transaction } from './db.ts'
 /**
  * SNSX Fin System · Amanat Pay Gateway — closed-loop sandbox.
  *
- * Every identity, wallet, payout and settlement below is local. No network
- * call, no real money, no bank/UPI integration, no claim of approval.
+ * Identity connection is strict:
+ *   1. A partner account exists in the local SNSX Bank / Nadi Pay registry.
+ *   2. The Amanat user's registered phone must equal the partner account phone.
+ *   3. The user can only request a visible matching account.
+ *   4. The request is accepted or rejected inside the partner app surface.
+ *   5. Only an accepted request becomes a usable settlement/payment connection.
+ *
+ * Every account, wallet, payout and settlement below is local. No network call,
+ * no real money, no bank/UPI integration, no claim of approval.
  */
 
 const PROVIDERS = ['SNSX_BANK', 'NADI_PAY'] as const
@@ -47,51 +54,46 @@ function mask(value: string | null | undefined) {
   return `${value.slice(0, 2)}********${value.slice(-4)}`
 }
 
-/* -------------------------------------------------------------------------- */
-/* Seed sandbox identities                                                     */
-/* -------------------------------------------------------------------------- */
-
-export function ensureSeedIdentities() {
-  const seeds: Array<[string, Provider, string, string, string]> = [
-    ['snsx_1', 'SNSX_BANK', '+919900000001', 'SNSX-SB-000001', 'SNSX Demo Customer'],
-    ['snsx_2', 'SNSX_BANK', '+919900000002', 'SNSX-SB-000002', 'SNSX Demo Merchant'],
-    ['nadi_1', 'NADI_PAY', '+919910000001', 'NADI-PAY-000001', 'Nadi Demo Customer'],
-    ['nadi_2', 'NADI_PAY', '+919910000002', 'NADI-PAY-000002', 'Nadi Demo Merchant'],
-  ]
-  for (const [id, provider, phone, account_ref, holder_name] of seeds) {
-    run(
-      `INSERT OR IGNORE INTO external_identities(id, provider, phone, account_ref, holder_name, state, source, verified)
-       VALUES(?,?,?,?,?,'ACTIVE','SEED',1)`,
-      id,
-      provider,
-      phone,
-      account_ref,
-      holder_name,
-    )
+function normalisePhone(value: any) {
+  const phone = String(value ?? '').replace(/[\s-]/g, '')
+  if (!/^\+?[0-9]{8,15}$/.test(phone)) {
+    throw new AppError('phone must be 8–15 digits, optionally prefixed with +')
   }
+  return phone
 }
 
-ensureSeedIdentities()
+function hashPartnerPin(pin: any) {
+  const value = String(pin ?? '')
+  if (!/^[0-9]{4,8}$/.test(value)) throw new AppError('partner PIN must be 4–8 digits')
+  const salt = randomBytes(16).toString('hex')
+  const hash = scryptSync(value, salt, 32).toString('hex')
+  return { salt, hash }
+}
 
-export function demoIdentities() {
-  return many<any>(
-    `SELECT provider, phone, account_ref, holder_name, source, verified
-     FROM external_identities WHERE state = 'ACTIVE' AND source = 'SEED' ORDER BY provider, phone`,
-  ).map((row) => ({ ...row, provider_label: PROVIDER_LABEL[row.provider as Provider] }))
+function checkPartnerPin(pin: any, salt: string | null, expected: string | null) {
+  if (!salt || !expected) return false
+  try {
+    const actual = scryptSync(String(pin ?? ''), salt, 32)
+    const stored = Buffer.from(expected, 'hex')
+    return actual.length === stored.length && timingSafeEqual(actual, stored)
+  } catch {
+    return false
+  }
 }
 
 /* -------------------------------------------------------------------------- */
 /* Internal helpers                                                            */
 /* -------------------------------------------------------------------------- */
 
-function queueEvent(eventType: string, targetApp: string, payload: any) {
+function queueEvent(eventType: string, targetApp: string, payload: any, externalId: string | null = null) {
   const id = 'evt_' + randomUUID()
   run(
-    `INSERT INTO gateway_events(id, event_type, target_app, payload_json, state, created_at)
-     VALUES(?,?,?,?,'QUEUED',?)`,
+    `INSERT INTO gateway_events(id, event_type, target_app, external_id, payload_json, state, created_at)
+     VALUES(?,?,?,?,?,'QUEUED',?)`,
     id,
     eventType,
     targetApp,
+    externalId,
     canonical(payload),
     Date.now(),
   )
@@ -125,8 +127,8 @@ function moveWallet(userId: string, delta: number, reason: string, refType: stri
 
 function internalConnections(userId: string) {
   return many<any>(
-    `SELECT c.id, c.provider, c.external_id, c.connected_at, e.phone, e.account_ref, e.holder_name,
-      e.source, e.verified
+    `SELECT c.id, c.provider, c.external_id, c.connected_at, c.accepted_at, c.request_id,
+      e.phone, e.account_ref, e.holder_name, e.source, e.verified, e.state AS account_state
      FROM user_connections c JOIN external_identities e ON e.id = c.external_id
      WHERE c.user_id = ? AND c.state = 'ACTIVE' AND e.state = 'ACTIVE'
      ORDER BY c.connected_at DESC`,
@@ -141,13 +143,50 @@ function publicConnection(row: any) {
     provider_label: PROVIDER_LABEL[row.provider as Provider],
     state: 'ACTIVE',
     connected_at: row.connected_at,
+    accepted_at: row.accepted_at || row.connected_at,
+    request_id: row.request_id || null,
     phone_masked: mask(row.phone),
     account_ref_masked: mask(row.account_ref),
     holder_name: row.holder_name,
-    source: row.source || 'SEED',
+    source: row.source || 'PARTNER',
     verified: row.verified === 1,
-    note: 'Local sandbox link. No external app or bank was contacted.',
+    note: 'Accepted in the SNSX Bank / Nadi Pay partner app. Local sandbox connection only.',
   }
+}
+
+function connectionRequestView(row: any) {
+  return {
+    id: row.id,
+    request_ref: row.request_ref,
+    user_id: row.user_id,
+    user_name: row.user_name || null,
+    business_name: row.business_name || null,
+    user_phone_masked: row.user_phone ? mask(row.user_phone) : null,
+    provider: row.provider,
+    provider_label: PROVIDER_LABEL[row.provider as Provider],
+    external_id: row.external_id,
+    account_ref_masked: mask(row.account_ref),
+    holder_name: row.holder_name || null,
+    phone_masked: mask(row.phone),
+    status: row.status,
+    note: row.note || '',
+    requested_at: row.requested_at,
+    decided_at: row.decided_at || null,
+    decision_reason: row.decision_reason || null,
+    decided_by: row.decided_by || null,
+  }
+}
+
+function loadRequest(id: string) {
+  return one<any>(
+    `SELECT r.*, u.name AS user_name, u.business_name, u.phone AS user_phone,
+      e.account_ref, e.holder_name
+     FROM gateway_connection_requests r
+     JOIN gateway_users u ON u.id = r.user_id
+     JOIN external_identities e ON e.id = r.external_id
+     WHERE r.id = ?`,
+    id,
+  )
 }
 
 function parsePhoto(photo: any) {
@@ -173,6 +212,9 @@ function linkView(row: any) {
     product_name: row.product_name,
     description: row.description || '',
     settlement_provider: row.settlement_provider,
+    settlement_provider_label: PROVIDER_LABEL[row.settlement_provider as Provider],
+    settlement_account_ref_masked: mask(row.settlement_account_ref),
+    settlement_holder_name: row.settlement_holder_name || null,
     conditions: JSON.parse(row.conditions_json || '[]'),
     state: row.state,
     customer_id: row.customer_id || null,
@@ -193,6 +235,9 @@ function linkSignedFields(row: any) {
     product_name: row.product_name,
     description: row.description || '',
     settlement_provider: row.settlement_provider,
+    settlement_connection_id: row.settlement_connection_id || undefined,
+    settlement_account_ref: row.settlement_account_ref || undefined,
+    settlement_holder_name: row.settlement_holder_name || undefined,
     created_at: row.created_at,
     expires_at: row.expires_at,
   }
@@ -208,6 +253,8 @@ function paymentSignedFields(row: any) {
     platform_fee_paise: row.platform_fee_paise,
     provider: row.provider,
     rail_ref: row.rail_ref,
+    payer_connection_id: row.payer_connection_id || undefined,
+    merchant_connection_id: row.merchant_connection_id || undefined,
     created_at: row.created_at,
   }
 }
@@ -297,7 +344,10 @@ export function me(token: string) {
     user,
     wallet: walletFor(user.id),
     connections: listConnections(token),
-    notice: 'Sandbox credits only. No real money, no live bank API, no RBI/NPCI approval claim.',
+    connection_requests: listConnectionRequests(token),
+    available_accounts: availableAccounts(token),
+    notice:
+      'Only partner accounts registered with your exact Amanat phone are shown. The partner app decides every connection request.',
   }
 }
 
@@ -305,137 +355,572 @@ export function listConnections(token: string) {
   return internalConnections(getUserByToken(token).id).map(publicConnection)
 }
 
-/**
- * Add a phone to the *local sandbox* identity registry. This is what makes any
- * phone usable in the demo; it does not contact or verify anything externally.
- */
-export function provisionIdentity(token: string, input: any) {
+export function availableAccounts(token: string) {
   const user = getUserByToken(token)
-  const { provider, phone, holder_name, account_ref } = input ?? {}
-  if (!isProvider(provider)) throw new AppError('provider must be SNSX_BANK or NADI_PAY')
-  if (!phone) throw new AppError('phone is required')
-  const normalised = String(phone).replace(/[\s-]/g, '')
-  if (!/^\+?[0-9]{8,15}$/.test(normalised)) throw new AppError('phone must be 8–15 digits')
-  const existing = one<any>('SELECT * FROM external_identities WHERE provider = ? AND phone = ?', provider, normalised)
-  if (existing) {
-    return {
-      ...existing,
-      provider_label: PROVIDER_LABEL[provider],
-      phone_masked: mask(existing.phone),
-      account_ref_masked: mask(existing.account_ref),
-      already_exists: true,
-      note: 'This phone is already in the local sandbox registry. You can connect it now.',
-    }
-  }
-  const id = 'ext_' + randomUUID()
-  const ref = account_ref || `${provider === 'SNSX_BANK' ? 'SNSX-SB' : 'NADI-PAY'}-${normalised.replace(/\D/g, '').slice(-6)}`
-  return transaction(() => {
-    run(
-      `INSERT INTO external_identities(id, provider, phone, account_ref, holder_name, state, source, created_by, verified)
-       VALUES(?,?,?,?,?,'ACTIVE','SELF_DECLARED',?,0)`,
-      id,
-      provider,
-      normalised,
-      ref,
-      holder_name || user.name,
+  const accounts = many<any>(
+    `SELECT * FROM external_identities
+     WHERE phone = ? AND state = 'ACTIVE' ORDER BY provider`,
+    user.phone,
+  )
+  const connections = internalConnections(user.id)
+  return accounts.map((account) => {
+    const connection = connections.find((c) => c.external_id === account.id) || null
+    const providerConnection = connections.find((c) => c.provider === account.provider) || null
+    const latest = one<any>(
+      `SELECT * FROM gateway_connection_requests
+       WHERE user_id = ? AND external_id = ? ORDER BY requested_at DESC LIMIT 1`,
       user.id,
+      account.id,
     )
-    queueEvent('IDENTITY_REGISTERED', APP_FOR_PROVIDER[provider], {
-      user_id: user.id,
-      provider,
-      phone: mask(normalised),
-      source: 'SELF_DECLARED',
-    })
-    appendAudit(user.id, 'gateway_identity_provisioned', id, { provider, phone: mask(normalised) })
-    const row = one<any>('SELECT * FROM external_identities WHERE id = ?', id)
+    let state = 'AVAILABLE'
+    if (connection) state = 'CONNECTED'
+    else if (latest?.status === 'PENDING') state = 'PENDING'
+    else if (latest?.status === 'REJECTED') state = 'REJECTED'
+    else if (providerConnection) state = 'BLOCKED'
     return {
-      ...row,
-      provider_label: PROVIDER_LABEL[provider],
-      phone_masked: mask(row.phone),
-      account_ref_masked: mask(row.account_ref),
-      already_exists: false,
-      note: 'Added to the local sandbox registry. This is not bank verification.',
+      id: account.id,
+      provider: account.provider,
+      provider_label: PROVIDER_LABEL[account.provider as Provider],
+      phone_masked: mask(account.phone),
+      account_ref_masked: mask(account.account_ref),
+      holder_name: account.holder_name,
+      verified: account.verified === 1,
+      source: account.source,
+      registered_at: account.partner_registered_at || null,
+      state,
+      can_request: state === 'AVAILABLE' || state === 'REJECTED',
+      connection_id: connection?.id || null,
+      request_id: latest?.id || null,
+      request_status: latest?.status || null,
+      requested_at: latest?.requested_at || null,
+      decided_at: latest?.decided_at || null,
+      decision_reason: latest?.decision_reason || null,
+      note: 'This account is visible because its registered phone exactly matches your Amanat phone.',
     }
   })
 }
 
-export function connectIdentity(token: string, input: any) {
+export function requestConnection(token: string, input: any) {
   const user = getUserByToken(token)
-  const { provider, phone } = input ?? {}
-  if (!isProvider(provider)) throw new AppError('provider must be SNSX_BANK or NADI_PAY')
-  if (!phone) throw new AppError('phone is required')
-  const normalised = String(phone).replace(/[\s-]/g, '')
-  let identity = one<any>(
-    "SELECT * FROM external_identities WHERE provider = ? AND phone = ? AND state = 'ACTIVE'",
-    provider,
-    normalised,
+  const externalId = input?.external_id
+  if (!externalId) throw new AppError('external_id is required')
+  const account = one<any>(
+    "SELECT * FROM external_identities WHERE id = ? AND state = 'ACTIVE'",
+    String(externalId),
   )
-  // The old behaviour failed every phone that was not one of four seeds. In the
-  // sandbox, a missing phone is now added to the local registry by default.
-  if (!identity) {
-    if (input?.auto_provision === false) {
-      throw new AppError(
-        'phone is not in the local sandbox registry — register it first with /api/gateway/identities/provision',
-        404,
-        'IDENTITY_NOT_FOUND',
-      )
-    }
-    provisionIdentity(token, { provider, phone: normalised, holder_name: user.name })
-    identity = one<any>(
-      "SELECT * FROM external_identities WHERE provider = ? AND phone = ? AND state = 'ACTIVE'",
-      provider,
-      normalised,
+  if (!account) throw new AppError('partner account not found or inactive', 404, 'ACCOUNT_NOT_FOUND')
+  if (account.phone !== user.phone) {
+    throw new AppError(
+      'this partner account is not registered with your Amanat phone — it cannot be requested',
+      403,
+      'PHONE_MISMATCH',
     )
   }
-  const already = one<any>(
-    "SELECT id FROM user_connections WHERE user_id = ? AND external_id = ? AND state = 'ACTIVE'",
-    user.id,
-    identity!.id,
-  )
-  if (already) {
-    return {
-      ...publicConnection(
-        internalConnections(user.id).find((c) => c.id === already.id) ?? {
-          ...identity,
-          id: already.id,
-          connected_at: Date.now(),
-        },
-      ),
-      already_connected: true,
-      note: 'This identity is already connected.',
-    }
+  const existing = internalConnections(user.id).find((c) => c.provider === account.provider)
+  if (existing) {
+    throw new AppError(
+      'you already have an accepted connection for this provider — disconnect it first',
+      409,
+      'CONNECTION_EXISTS',
+    )
   }
-  const id = 'conn_' + randomUUID()
+  const pending = one<any>(
+    `SELECT id FROM gateway_connection_requests
+     WHERE user_id = ? AND provider = ? AND status = 'PENDING' ORDER BY requested_at DESC LIMIT 1`,
+    user.id,
+    account.provider,
+  )
+  if (pending) {
+    throw new AppError(
+      'a connection request is already waiting for approval in the partner app',
+      409,
+      'REQUEST_PENDING',
+    )
+  }
+  const id = 'creq_' + randomUUID()
+  const requestRef = 'CR-' + randomBytes(5).toString('hex').toUpperCase()
+  const note = String(input?.note || '').slice(0, 280)
   return transaction(() => {
     run(
-      `INSERT INTO user_connections(id, user_id, provider, external_id, state, connected_at)
-       VALUES(?,?,?,?,'ACTIVE',?)`,
+      `INSERT INTO gateway_connection_requests(id, request_ref, user_id, provider, external_id, phone, status, note, requested_at)
+       VALUES(?,?,?,?,?,?,'PENDING',?,?)`,
       id,
+      requestRef,
       user.id,
-      provider,
-      identity!.id,
+      account.provider,
+      account.id,
+      user.phone,
+      note,
       Date.now(),
     )
-    queueEvent('IDENTITY_CONNECTED', APP_FOR_PROVIDER[provider], {
+    const payload = {
+      request_id: id,
+      request_ref: requestRef,
       user_id: user.id,
-      connection_id: id,
-      phone: mask(normalised),
-      account_ref: mask(identity!.account_ref),
+      user_name: user.name,
+      business_name: user.business_name || user.name,
+      role: user.role,
+      provider: account.provider,
+      account_ref: mask(account.account_ref),
+      note,
+    }
+    queueEvent('CONNECTION_REQUESTED', APP_FOR_PROVIDER[account.provider as Provider], payload, account.id)
+    queueEvent('CONNECTION_REQUESTED', 'SNSX_FIN_SYSTEM', payload, account.id)
+    appendAudit(user.id, 'gateway_connection_requested', id, {
+      provider: account.provider,
+      external_id: account.id,
+      request_ref: requestRef,
     })
-    appendAudit(user.id, 'gateway_identity_connected', id, { provider, phone: mask(normalised) })
-    return {
-      id,
+    return connectionRequestView(loadRequest(id))
+  })
+}
+
+export function listConnectionRequests(token: string) {
+  const user = getUserByToken(token)
+  return many<any>(
+    `SELECT r.*, u.name AS user_name, u.business_name, u.phone AS user_phone,
+      e.account_ref, e.holder_name
+     FROM gateway_connection_requests r
+     JOIN gateway_users u ON u.id = r.user_id
+     JOIN external_identities e ON e.id = r.external_id
+     WHERE r.user_id = ? ORDER BY r.requested_at DESC LIMIT 200`,
+    user.id,
+  ).map(connectionRequestView)
+}
+
+export function cancelConnectionRequest(token: string, id: string) {
+  const user = getUserByToken(token)
+  const row = one<any>(
+    "SELECT * FROM gateway_connection_requests WHERE id = ? AND user_id = ? AND status = 'PENDING'",
+    id,
+    user.id,
+  )
+  if (!row) throw new AppError('pending connection request not found', 404, 'NOT_FOUND')
+  run(
+    `UPDATE gateway_connection_requests
+     SET status = 'CANCELLED', decided_at = ?, decided_by = 'REQUESTER', decision_reason = 'cancelled by requester'
+     WHERE id = ?`,
+    Date.now(),
+    id,
+  )
+  const account = one<any>('SELECT * FROM external_identities WHERE id = ?', row.external_id)
+  queueEvent('CONNECTION_REQUEST_CANCELLED', APP_FOR_PROVIDER[row.provider as Provider], {
+    request_id: id,
+    user_id: user.id,
+  }, row.external_id)
+  appendAudit(user.id, 'gateway_connection_request_cancelled', id, { provider: row.provider })
+  return connectionRequestView(loadRequest(id))
+}
+
+/** Removed: direct phone entry is no longer part of the product. */
+export function provisionIdentity(_token: string, _input: any): never {
+  throw new AppError(
+    'direct identity provisioning is disabled. Register the account in the partner app, then request the matching account shown in Amanat.',
+    410,
+    'PHONE_ENTRY_DISABLED',
+  )
+}
+
+/** Removed: arbitrary phone connection is no longer part of the product. */
+export function connectIdentity(_token: string, _input: any): never {
+  throw new AppError(
+    'connecting by typing a phone number is disabled. Only partner accounts already registered with your Amanat phone are shown, and the partner app must accept the request.',
+    410,
+    'PHONE_ENTRY_DISABLED',
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Partner app: SNSX Bank / Nadi Pay account side                              */
+/* -------------------------------------------------------------------------- */
+
+function partnerAccountRef(provider: Provider, phone: string, requested?: any) {
+  if (requested) {
+    const value = String(requested).trim().toUpperCase()
+    if (!/^[A-Z0-9-]{6,32}$/.test(value)) {
+      throw new AppError('account_ref must be 6–32 letters, digits or dashes')
+    }
+    return value
+  }
+  const prefix = provider === 'SNSX_BANK' ? 'SNSX-SB' : 'NADI-PAY'
+  return `${prefix}-${sha256(`${provider}:${phone}`).slice(0, 10).toUpperCase()}`
+}
+
+function publicPartnerAccount(row: any) {
+  return {
+    id: row.id,
+    provider: row.provider,
+    provider_label: PROVIDER_LABEL[row.provider as Provider],
+    phone_masked: mask(row.phone),
+    account_ref: row.account_ref,
+    account_ref_masked: mask(row.account_ref),
+    holder_name: row.holder_name,
+    state: row.state,
+    source: row.source,
+    verified: row.verified === 1,
+    registered_at: row.partner_registered_at || null,
+    opening_balance_paise: row.opening_balance_paise || 0,
+    note: 'Partner-side app surface. Local sandbox bridge; no real bank API.',
+  }
+}
+
+export function registerPartnerAccount(input: any) {
+  const { provider, holder_name, pin } = input ?? {}
+  if (!isProvider(provider)) throw new AppError('provider must be SNSX_BANK or NADI_PAY')
+  if (!holder_name) throw new AppError('holder_name is required')
+  const phone = normalisePhone(input?.phone)
+  const existing = one<any>(
+    'SELECT * FROM external_identities WHERE provider = ? AND phone = ?',
+    provider,
+    phone,
+  )
+  if (existing && existing.state === 'ACTIVE') {
+    throw new AppError('an active partner account already exists for this provider and phone', 409, 'PARTNER_ACCOUNT_EXISTS')
+  }
+  const { salt, hash } = hashPartnerPin(pin)
+  const token = 'ptok_' + randomBytes(24).toString('hex')
+  const now = Date.now()
+  const id = existing?.id || 'ext_' + randomUUID()
+  const accountRef = partnerAccountRef(provider, phone, input?.account_ref)
+  return transaction(() => {
+    if (existing) {
+      run(
+        `UPDATE external_identities
+         SET holder_name = ?, account_ref = ?, state = 'ACTIVE', source = 'PARTNER', verified = 1,
+             pin_hash = ?, pin_salt = ?, partner_token = ?, partner_registered_at = ?, last_login_at = ?,
+             created_by = NULL
+         WHERE id = ?`,
+        holder_name,
+        accountRef,
+        hash,
+        salt,
+        token,
+        now,
+        now,
+        id,
+      )
+    } else {
+      run(
+        `INSERT INTO external_identities(id, provider, phone, account_ref, holder_name, state, source,
+          created_by, verified, pin_hash, pin_salt, partner_token, partner_registered_at, last_login_at)
+         VALUES(?,?,?,?,?,'ACTIVE','PARTNER',NULL,1,?,?,?,?,?)`,
+        id,
+        provider,
+        phone,
+        accountRef,
+        holder_name,
+        hash,
+        salt,
+        token,
+        now,
+        now,
+      )
+    }
+    const row = one<any>('SELECT * FROM external_identities WHERE id = ?', id)
+    queueEvent('PARTNER_ACCOUNT_REGISTERED', APP_FOR_PROVIDER[provider], {
+      external_id: id,
       provider,
-      provider_label: PROVIDER_LABEL[provider],
-      state: 'ACTIVE',
-      phone_masked: mask(normalised),
-      account_ref_masked: mask(identity!.account_ref),
-      source: identity!.source || 'SEED',
-      verified: identity!.verified === 1,
-      already_connected: false,
-      note: 'Local sandbox link only. No external app or bank was contacted.',
+      phone: mask(phone),
+      account_ref: mask(accountRef),
+    }, id)
+    appendAudit(id, 'partner_account_registered', id, { provider, phone: mask(phone) })
+    return {
+      token,
+      account: publicPartnerAccount(row),
+      note: 'Partner account created in the local SNSX/Nadi bridge. Use the same phone on Amanat to see it.',
     }
   })
+}
+
+export function loginPartnerAccount(input: any) {
+  const { provider, pin } = input ?? {}
+  if (!isProvider(provider)) throw new AppError('provider must be SNSX_BANK or NADI_PAY')
+  const phone = normalisePhone(input?.phone)
+  const row = one<any>(
+    "SELECT * FROM external_identities WHERE provider = ? AND phone = ? AND state = 'ACTIVE'",
+    provider,
+    phone,
+  )
+  if (!row) throw new AppError('no active partner account for this provider and phone', 404, 'NOT_FOUND')
+  if (!row.pin_hash || !row.pin_salt) {
+    throw new AppError(
+      'this partner account has no app credentials. Re-register it in the partner app first.',
+      409,
+      'PARTNER_APP_NOT_REGISTERED',
+    )
+  }
+  if (!checkPartnerPin(pin, row.pin_salt, row.pin_hash)) {
+    throw new AppError('invalid partner PIN', 401, 'INVALID_PARTNER_CREDENTIALS')
+  }
+  const token = 'ptok_' + randomBytes(24).toString('hex')
+  run(
+    'UPDATE external_identities SET partner_token = ?, last_login_at = ? WHERE id = ?',
+    token,
+    Date.now(),
+    row.id,
+  )
+  appendAudit(row.id, 'partner_login', row.id, { provider })
+  return { token, account: publicPartnerAccount(one<any>('SELECT * FROM external_identities WHERE id = ?', row.id)) }
+}
+
+export function getPartnerAccountByToken(token: string) {
+  if (!token) throw new AppError('partner token required', 401, 'UNAUTHORIZED')
+  const row = one<any>(
+    "SELECT * FROM external_identities WHERE partner_token = ? AND state = 'ACTIVE'",
+    token,
+  )
+  if (!row) throw new AppError('invalid or inactive partner session', 401, 'UNAUTHORIZED')
+  return row
+}
+
+export function partnerMe(token: string) {
+  const account = getPartnerAccountByToken(token)
+  const connections = many<any>(
+    `SELECT c.id AS connection_id, c.accepted_at, c.connected_at,
+      u.id AS user_id, u.name, u.business_name, u.phone, u.role, u.kyc_state, u.state AS user_state,
+      COALESCE((SELECT balance_paise FROM gateway_wallets w WHERE w.user_id = u.id), 0) AS wallet_balance_paise
+     FROM user_connections c JOIN gateway_users u ON u.id = c.user_id
+     WHERE c.external_id = ? AND c.state = 'ACTIVE'
+     ORDER BY c.accepted_at DESC, c.connected_at DESC`,
+    account.id,
+  )
+  const pending = many<any>(
+    `SELECT r.*, u.name AS user_name, u.business_name, u.phone AS user_phone
+     FROM gateway_connection_requests r JOIN gateway_users u ON u.id = r.user_id
+     WHERE r.external_id = ? AND r.status = 'PENDING'
+     ORDER BY r.requested_at DESC`,
+    account.id,
+  )
+  const decisions = many<any>(
+    `SELECT r.*, u.name AS user_name, u.business_name, u.phone AS user_phone
+     FROM gateway_connection_requests r JOIN gateway_users u ON u.id = r.user_id
+     WHERE r.external_id = ? ORDER BY r.requested_at DESC LIMIT 50`,
+    account.id,
+  )
+  const collections = many<any>(
+    `SELECT s.id AS settlement_id, s.payment_id, s.amount_paise, s.state AS settlement_state, s.created_at,
+      p.state AS payment_state, p.rail_ref, p.provider AS payment_provider, p.merchant_id,
+      l.product_name, l.slug, u.id AS payer_id, u.name AS payer_name
+     FROM gateway_settlements s
+     JOIN gateway_payments p ON p.id = s.payment_id
+     JOIN payment_links l ON l.id = p.link_id
+     JOIN gateway_users u ON u.id = p.payer_id
+     WHERE s.external_id = ? ORDER BY s.created_at DESC LIMIT 200`,
+    account.id,
+  )
+  const payouts = many<any>(
+    `SELECT po.*, u.name AS merchant_name, u.business_name
+     FROM gateway_payouts po JOIN gateway_users u ON u.id = po.merchant_id
+     WHERE po.external_id = ? ORDER BY po.created_at DESC LIMIT 200`,
+    account.id,
+  )
+  const grossCollected = collections
+    .filter((row) => row.payment_state !== 'REFUNDED' || row.settlement_state === 'SETTLED')
+    .reduce((sum, row) => sum + row.amount_paise, 0)
+  const refunded = collections
+    .filter((row) => row.payment_state === 'REFUNDED')
+    .reduce((sum, row) => sum + row.amount_paise, 0)
+  const netCollected = collections
+    .filter((row) => row.payment_state === 'SETTLED')
+    .reduce((sum, row) => sum + row.amount_paise, 0)
+  const payoutsPaise = payouts.reduce((sum, row) => sum + row.amount_paise, 0)
+  const transactions = [
+    ...collections.map((row) => ({
+      id: row.settlement_id,
+      kind: 'COLLECTION',
+      direction: 'CREDIT',
+      title: row.product_name,
+      counterparty: row.payer_name,
+      merchant_id: row.merchant_id,
+      amount_paise: row.amount_paise,
+      state: row.payment_state,
+      rail_ref: row.rail_ref,
+      created_at: row.created_at,
+    })),
+    ...payouts.map((row) => ({
+      id: row.id,
+      kind: 'PAYOUT',
+      direction: 'CREDIT',
+      title: 'Payout credited from Amanat',
+      counterparty: row.business_name || row.merchant_name,
+      merchant_id: row.merchant_id,
+      amount_paise: row.amount_paise,
+      state: row.state,
+      rail_ref: row.rail_ref,
+      created_at: row.created_at,
+    })),
+  ].sort((a, b) => b.created_at - a.created_at)
+  return {
+    account: publicPartnerAccount(account),
+    linked_merchants: connections.map((row) => ({
+      connection_id: row.connection_id,
+      user_id: row.user_id,
+      name: row.name,
+      business_name: row.business_name,
+      phone_masked: mask(row.phone),
+      role: row.role,
+      kyc_state: row.kyc_state,
+      state: row.user_state,
+      wallet_balance_paise: row.wallet_balance_paise,
+      accepted_at: row.accepted_at || row.connected_at,
+    })),
+    pending_requests: pending.map((row) => ({
+      ...connectionRequestView(row),
+      account_ref_masked: mask(account.account_ref),
+      holder_name: account.holder_name,
+    })),
+    request_history: decisions.map((row) => ({
+      ...connectionRequestView(row),
+      account_ref_masked: mask(account.account_ref),
+      holder_name: account.holder_name,
+    })),
+    collections: collections.map((row) => ({
+      id: row.settlement_id,
+      payment_id: row.payment_id,
+      product_name: row.product_name,
+      payer_name: row.payer_name,
+      amount_paise: row.amount_paise,
+      payment_state: row.payment_state,
+      settlement_state: row.settlement_state,
+      rail_ref: row.rail_ref,
+      created_at: row.created_at,
+    })),
+    payouts: payouts.map((row) => ({
+      ...row,
+      merchant_name: row.business_name || row.merchant_name,
+    })),
+    transactions,
+    stats: {
+      linked_merchants: connections.length,
+      pending_requests: pending.length,
+      gross_collected_paise: grossCollected,
+      net_collected_paise: netCollected,
+      refunded_paise: refunded,
+      payouts_paise: payoutsPaise,
+      account_balance_paise: (account.opening_balance_paise || 0) + payoutsPaise,
+      pending_with_amanat_paise: connections.reduce((sum, row) => sum + row.wallet_balance_paise, 0),
+    },
+    notice:
+      'Partner-side local bridge. In production these requests, balances and collections are shown inside the SNSX Bank/Nadi Pay app through authenticated partner APIs.',
+  }
+}
+
+export function acceptPartnerRequest(token: string, id: string) {
+  const account = getPartnerAccountByToken(token)
+  const request = loadRequest(id)
+  if (!request || request.external_id !== account.id) {
+    throw new AppError('connection request not found for this partner account', 404, 'NOT_FOUND')
+  }
+  if (request.status !== 'PENDING') {
+    throw new AppError('connection request is no longer pending', 409, 'REQUEST_NOT_PENDING')
+  }
+  const user = one<any>('SELECT * FROM gateway_users WHERE id = ? AND state = ?', request.user_id, 'ACTIVE')
+  if (!user) throw new AppError('the requesting Amanat account is not active', 409, 'REQUESTER_INACTIVE')
+  const existing = one<any>(
+    "SELECT id FROM user_connections WHERE user_id = ? AND provider = ? AND state = 'ACTIVE'",
+    request.user_id,
+    request.provider,
+  )
+  if (existing) throw new AppError('this Amanat account already has an accepted connection for the provider', 409, 'CONNECTION_EXISTS')
+  const now = Date.now()
+  const connectionId = 'conn_' + randomUUID()
+  return transaction(() => {
+    run(
+      `INSERT INTO user_connections(id, user_id, provider, external_id, state, connected_at, request_id, accepted_at)
+       VALUES(?,?,?,?,'ACTIVE',?,?,?)`,
+      connectionId,
+      request.user_id,
+      request.provider,
+      request.external_id,
+      now,
+      request.id,
+      now,
+    )
+    run(
+      `UPDATE gateway_connection_requests
+       SET status = 'ACCEPTED', decided_at = ?, decided_by = 'PARTNER_APP', decision_reason = NULL
+       WHERE id = ?`,
+      now,
+      request.id,
+    )
+    const payload = {
+      request_id: request.id,
+      connection_id: connectionId,
+      user_id: request.user_id,
+      provider: request.provider,
+      account_ref: mask(account.account_ref),
+      accepted_at: now,
+    }
+    queueEvent('CONNECTION_ACCEPTED', APP_FOR_PROVIDER[account.provider as Provider], payload, account.id)
+    queueEvent('CONNECTION_ACCEPTED', 'SNSX_FIN_SYSTEM', payload, account.id)
+    appendAudit(account.id, 'partner_connection_accepted', request.id, {
+      user_id: request.user_id,
+      provider: request.provider,
+    })
+    appendAudit(request.user_id, 'gateway_connection_accepted', connectionId, {
+      provider: request.provider,
+      external_id: request.external_id,
+    })
+    const created = internalConnections(request.user_id).find((row) => row.id === connectionId)
+    return {
+      request: connectionRequestView(loadRequest(request.id)),
+      connection: created ? publicConnection(created) : null,
+      linked_merchant: {
+        user_id: user.id,
+        name: user.name,
+        business_name: user.business_name || user.name,
+        accepted_at: now,
+      },
+      note: 'Approved in the partner app. The Amanat account can now use this account for payouts and payments.',
+    }
+  })
+}
+
+export function rejectPartnerRequest(token: string, id: string, reason = 'rejected in partner app') {
+  const account = getPartnerAccountByToken(token)
+  const request = loadRequest(id)
+  if (!request || request.external_id !== account.id) {
+    throw new AppError('connection request not found for this partner account', 404, 'NOT_FOUND')
+  }
+  if (request.status !== 'PENDING') {
+    throw new AppError('connection request is no longer pending', 409, 'REQUEST_NOT_PENDING')
+  }
+  const now = Date.now()
+  return transaction(() => {
+    run(
+      `UPDATE gateway_connection_requests
+       SET status = 'REJECTED', decided_at = ?, decided_by = 'PARTNER_APP', decision_reason = ?
+       WHERE id = ?`,
+      now,
+      String(reason).slice(0, 280) || 'rejected in partner app',
+      request.id,
+    )
+    const payload = {
+      request_id: request.id,
+      user_id: request.user_id,
+      provider: request.provider,
+      reason: String(reason).slice(0, 280),
+    }
+    queueEvent('CONNECTION_REJECTED', APP_FOR_PROVIDER[account.provider as Provider], payload, account.id)
+    queueEvent('CONNECTION_REJECTED', 'SNSX_FIN_SYSTEM', payload, account.id)
+    appendAudit(account.id, 'partner_connection_rejected', request.id, {
+      user_id: request.user_id,
+      provider: request.provider,
+      reason,
+    })
+    appendAudit(request.user_id, 'gateway_connection_rejected', request.id, {
+      provider: request.provider,
+      reason,
+    })
+    return connectionRequestView(loadRequest(request.id))
+  })
+}
+
+export function logoutPartnerAccount(token: string) {
+  const account = getPartnerAccountByToken(token)
+  run('UPDATE external_identities SET partner_token = NULL WHERE id = ?', account.id)
+  appendAudit(account.id, 'partner_logout', account.id, {})
+  return { ok: true }
 }
 
 export function disconnectIdentity(token: string, id: string) {
@@ -443,10 +928,11 @@ export function disconnectIdentity(token: string, id: string) {
   const row = one<any>("SELECT * FROM user_connections WHERE id = ? AND state = 'ACTIVE'", id)
   if (!row || row.user_id !== user.id) throw new AppError('connection not found', 404, 'NOT_FOUND')
   run("UPDATE user_connections SET state = 'DISCONNECTED' WHERE id = ?", id)
-  queueEvent('IDENTITY_DISCONNECTED', APP_FOR_PROVIDER[row.provider as Provider], {
+  queueEvent('CONNECTION_DISCONNECTED', APP_FOR_PROVIDER[row.provider as Provider], {
     user_id: user.id,
     connection_id: id,
-  })
+    by: 'MERCHANT',
+  }, row.external_id)
   appendAudit(user.id, 'gateway_identity_disconnected', id, { provider: row.provider })
   return { id, state: 'DISCONNECTED' }
 }
@@ -609,8 +1095,14 @@ export function createPaymentLink(token: string, input: any) {
     if (!customer) throw new AppError('customer not found', 404, 'NOT_FOUND')
   }
 
-  const hasSettlement = internalConnections(user.id).some((c) => c.provider === settlement_provider)
-  if (!hasSettlement) throw new AppError('connect a matching settlement identity first', 403)
+  const settlementConnection = internalConnections(user.id).find((c) => c.provider === settlement_provider)
+  if (!settlementConnection) {
+    throw new AppError(
+      `connect an accepted ${PROVIDER_LABEL[settlement_provider]} account first — the partner app must approve the request`,
+      403,
+      'SETTLEMENT_NOT_CONNECTED',
+    )
+  }
 
   const photo = input.photo
     ? parsePhoto(input.photo)
@@ -629,6 +1121,9 @@ export function createPaymentLink(token: string, input: any) {
     product_name,
     description,
     settlement_provider,
+    settlement_connection_id: settlementConnection.id,
+    settlement_account_ref: settlementConnection.account_ref,
+    settlement_holder_name: settlementConnection.holder_name,
     created_at: createdAt,
     expires_at: expiresAt,
   }
@@ -636,8 +1131,9 @@ export function createPaymentLink(token: string, input: any) {
     run(
       `INSERT INTO payment_links(id, slug, merchant_id, amount_paise, product_name, description,
         photo_name, photo_mime, photo_data, settlement_provider, conditions_json, state, signature,
-        customer_id, product_id, created_at, expires_at)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,'OPEN',?,?,?,?,?)`,
+        customer_id, product_id, settlement_external_id, settlement_connection_id, settlement_account_ref,
+        settlement_holder_name, created_at, expires_at)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,'OPEN',?,?,?,?,?,?,?,?,?)`,
       id,
       slug,
       user.id,
@@ -652,6 +1148,10 @@ export function createPaymentLink(token: string, input: any) {
       signAsServer(DOMAIN.gateway, fields),
       customer_id,
       product_id,
+      settlementConnection.external_id,
+      settlementConnection.id,
+      settlementConnection.account_ref,
+      settlementConnection.holder_name,
       createdAt,
       expiresAt,
     )
@@ -661,8 +1161,20 @@ export function createPaymentLink(token: string, input: any) {
       merchant_id: user.id,
       amount_paise,
       settlement_provider,
+      settlement_connection_id: settlementConnection.id,
     })
-    appendAudit(user.id, 'gateway_link_created', id, { amount_paise, settlement_provider, slug })
+    queueEvent('PAYMENT_LINK_CREATED', APP_FOR_PROVIDER[settlement_provider], {
+      link_id: id,
+      merchant_id: user.id,
+      amount_paise,
+      settlement_provider,
+    }, settlementConnection.external_id)
+    appendAudit(user.id, 'gateway_link_created', id, {
+      amount_paise,
+      settlement_provider,
+      slug,
+      settlement_connection_id: settlementConnection.id,
+    })
     return linkView(one<any>('SELECT * FROM payment_links WHERE id = ?', id))
   })
 }
@@ -707,7 +1219,13 @@ export function getLinkBySlug(slug: string) {
     sandbox: true,
     real_money: false,
     fee_policy: '0% Amanat platform fee on UPI-shaped payments',
-    notice: 'Only registered users with a connected SNSX Bank or Nadi Pay sandbox identity can pay.',
+    payer_requirement:
+      'The payer must be signed in on Amanat with a phone that exactly matches an active SNSX Bank or Nadi Pay partner account, and that partner app must have accepted the connection.',
+    settlement_status: row.settlement_connection_id
+      ? 'ACCEPTED_PARTNER_CONNECTION'
+      : 'LEGACY_LINK_WITHOUT_PARTNER_CONNECTION',
+    notice:
+      'Payments are routed only to the partner account accepted for this link. Local closed-loop sandbox; no real money or bank API.',
   }
 }
 
@@ -750,6 +1268,7 @@ export function getPayment(id: string) {
   return {
     ...row,
     account_ref_masked: mask(row.account_ref),
+    settlement_account_ref_masked: mask(row.settlement_account_ref),
     payer_name: getUser(row.payer_id).name,
     merchant_name: getUser(row.merchant_id).name,
   }
@@ -776,7 +1295,38 @@ export function payLink(token: string, input: any) {
 
   const connections = internalConnections(user.id)
   if (!connections.length) {
-    throw new AppError('connect an SNSX Bank or Nadi Pay identity before paying', 403, 'NO_IDENTITY')
+    throw new AppError(
+      'your Amanat phone has no accepted SNSX Bank / Nadi Pay connection — request one and approve it in the partner app first',
+      403,
+      'NO_IDENTITY',
+    )
+  }
+  let payerConnection = input?.connection_id
+    ? connections.find((c) => c.id === String(input.connection_id))
+    : undefined
+  if (input?.connection_id && !payerConnection) {
+    throw new AppError('the selected payer connection is not an accepted connection on your account', 403, 'CONNECTION_NOT_FOUND')
+  }
+  if (!payerConnection) {
+    payerConnection =
+      connections.find((c) => c.provider === linkRow.settlement_provider) || connections[0]
+  }
+  if (!linkRow.settlement_connection_id) {
+    throw new AppError(
+      'this payment link predates partner-approved settlement. Create a new link from an accepted settlement connection.',
+      409,
+      'LINK_REQUIRES_PARTNER_SETTLEMENT',
+    )
+  }
+  const merchantSettlement = internalConnections(linkRow.merchant_id).find(
+    (c) => c.id === linkRow.settlement_connection_id && c.provider === linkRow.settlement_provider,
+  )
+  if (!merchantSettlement) {
+    throw new AppError(
+      'the merchant settlement account is no longer accepted in the partner app. Payment is blocked.',
+      409,
+      'SETTLEMENT_CONNECTION_INACTIVE',
+    )
   }
   const conditions = JSON.parse(linkRow.conditions_json || '[]') as any[]
   for (const condition of conditions) {
@@ -800,7 +1350,6 @@ export function payLink(token: string, input: any) {
     throw new AppError('insufficient sandbox wallet balance', 402, 'INSUFFICIENT_FUNDS')
   }
 
-  const payerConnection = connections[0]
   const paymentId = 'pay_' + randomUUID()
   const railRef = 'SANDBOX-GW-' + randomUUID()
   const createdAt = Date.now()
@@ -813,6 +1362,8 @@ export function payLink(token: string, input: any) {
     platform_fee_paise: 0,
     provider: payerConnection.provider,
     rail_ref: railRef,
+    payer_connection_id: payerConnection.id,
+    merchant_connection_id: merchantSettlement.id,
     created_at: createdAt,
   }
 
@@ -827,8 +1378,10 @@ export function payLink(token: string, input: any) {
     )
     run(
       `INSERT INTO gateway_payments(id, link_id, slug, payer_id, merchant_id, amount_paise, platform_fee_paise,
-        provider, account_ref, state, rail_ref, signature, idempotency_key, customer_id, created_at, settled_at)
-       VALUES(?,?,?,?,?,?,0,?,?,'SETTLED',?,?,?,?,?,?)`,
+        provider, account_ref, state, rail_ref, signature, idempotency_key, customer_id,
+        payer_connection_id, payer_external_id, merchant_connection_id, merchant_external_id,
+        settlement_account_ref, created_at, settled_at)
+       VALUES(?,?,?,?,?,?,0,?,?,'SETTLED',?,?,?,?,?,?,?,?,?,?,?)`,
       paymentId,
       linkRow.id,
       linkRow.slug,
@@ -841,19 +1394,27 @@ export function payLink(token: string, input: any) {
       signAsServer(DOMAIN.gateway, fields),
       idempotencyKey,
       linkRow.customer_id,
+      payerConnection.id,
+      payerConnection.external_id,
+      merchantSettlement.id,
+      merchantSettlement.external_id,
+      merchantSettlement.account_ref,
       createdAt,
       createdAt,
     )
     const settlementId = 'gset_' + randomUUID()
     run(
-      `INSERT INTO gateway_settlements(id, payment_id, merchant_id, amount_paise, provider, account_ref, state, created_at)
-       VALUES(?,?,?,?,?,?,'SETTLED',?)`,
+      `INSERT INTO gateway_settlements(id, payment_id, merchant_id, amount_paise, provider, account_ref,
+        connection_id, external_id, state, created_at)
+       VALUES(?,?,?,?,?,?,?,?,'SETTLED',?)`,
       settlementId,
       paymentId,
       linkRow.merchant_id,
       linkRow.amount_paise,
       linkRow.settlement_provider,
-      'SANDBOX-SETTLEMENT-REF',
+      merchantSettlement.account_ref,
+      merchantSettlement.id,
+      merchantSettlement.external_id,
       createdAt,
     )
     if (conditions.some((c) => c.type === 'single_use')) {
@@ -865,17 +1426,30 @@ export function payLink(token: string, input: any) {
       amount_paise: linkRow.amount_paise,
       rail_ref: railRef,
       settlement_id: settlementId,
+      payer_connection_id: payerConnection.id,
+      merchant_connection_id: merchantSettlement.id,
     })
     queueEvent('PAYMENT_DEBITED', APP_FOR_PROVIDER[payerConnection.provider], {
       payment_id: paymentId,
       user_id: user.id,
       amount_paise: linkRow.amount_paise,
       rail_ref: railRef,
-    })
+      settlement_id: settlementId,
+    }, payerConnection.external_id)
+    queueEvent('COLLECTION_RECEIVED', APP_FOR_PROVIDER[merchantSettlement.provider], {
+      payment_id: paymentId,
+      settlement_id: settlementId,
+      merchant_id: linkRow.merchant_id,
+      payer_name: user.name,
+      amount_paise: linkRow.amount_paise,
+      rail_ref: railRef,
+    }, merchantSettlement.external_id)
     appendAudit(user.id, 'gateway_payment_settled', paymentId, {
       link_id: linkRow.id,
       amount_paise: linkRow.amount_paise,
       provider: payerConnection.provider,
+      payer_connection_id: payerConnection.id,
+      merchant_connection_id: merchantSettlement.id,
     })
     return payResult(paymentId)
   })
@@ -887,7 +1461,8 @@ function payResult(paymentId: string) {
     settlement: one<any>('SELECT * FROM gateway_settlements WHERE payment_id = ?', paymentId),
     receipt_id: paymentId,
     verification_path: `/api/gateway/payments/${paymentId}/verify`,
-    notice: 'Sandbox credits only. No real bank debit or settlement occurred.',
+    notice:
+      'Sandbox credits only. Both the payer and merchant partner accounts had accepted the connection; no real bank debit occurred.',
   }
 }
 
@@ -956,13 +1531,31 @@ export function refundPayment(token: string, id: string, reason = 'merchant refu
     moveWallet(row.merchant_id, -row.amount_paise, `refund: ${reason}`, 'refund', id)
     run("UPDATE gateway_payments SET state = 'REFUNDED' WHERE id = ?", id)
     run("UPDATE gateway_settlements SET state = 'REFUNDED' WHERE payment_id = ?", id)
-    queueEvent('PAYMENT_REFUNDED', 'SNSX_FIN_SYSTEM', { payment_id: id, reason, amount_paise: row.amount_paise })
+    queueEvent('PAYMENT_REFUNDED', 'SNSX_FIN_SYSTEM', {
+      payment_id: id,
+      reason,
+      amount_paise: row.amount_paise,
+      payer_connection_id: row.payer_connection_id,
+      merchant_connection_id: row.merchant_connection_id,
+    })
     queueEvent('PAYMENT_CREDITED', APP_FOR_PROVIDER[row.provider as Provider], {
       payment_id: id,
       user_id: row.payer_id,
       amount_paise: row.amount_paise,
+      reason,
+    }, row.payer_external_id || null)
+    queueEvent('COLLECTION_REFUNDED', APP_FOR_PROVIDER[(row.provider as Provider)], {
+      payment_id: id,
+      merchant_id: row.merchant_id,
+      amount_paise: row.amount_paise,
+      reason,
+    }, row.merchant_external_id || null)
+    appendAudit(user.id, 'gateway_payment_refunded', id, {
+      reason,
+      amount_paise: row.amount_paise,
+      payer_connection_id: row.payer_connection_id,
+      merchant_connection_id: row.merchant_connection_id,
     })
-    appendAudit(user.id, 'gateway_payment_refunded', id, { reason, amount_paise: row.amount_paise })
     return { ...payResult(id), already_refunded: false }
   })
 }
@@ -976,7 +1569,13 @@ export function requestPayout(token: string, input: any) {
   const { amount_paise, connection_id } = input ?? {}
   if (!Number.isInteger(amount_paise) || amount_paise <= 0) throw new AppError('positive amount_paise is required')
   const connection = internalConnections(user.id).find((c) => c.id === connection_id)
-  if (!connection) throw new AppError('choose a connected settlement identity', 404, 'CONNECTION_NOT_FOUND')
+  if (!connection) {
+    throw new AppError(
+      'choose an accepted settlement connection. Only partner accounts that approved your request can receive payouts.',
+      404,
+      'CONNECTION_NOT_FOUND',
+    )
+  }
   const wallet = walletFor(user.id)
   if (wallet.balance_paise < amount_paise) throw new AppError('insufficient sandbox wallet balance', 402, 'INSUFFICIENT_FUNDS')
   const id = 'pout_' + randomUUID()
@@ -984,23 +1583,39 @@ export function requestPayout(token: string, input: any) {
   return transaction(() => {
     moveWallet(user.id, -amount_paise, `payout to ${PROVIDER_LABEL[connection.provider as Provider]}`, 'payout', id)
     run(
-      `INSERT INTO gateway_payouts(id, merchant_id, connection_id, provider, amount_paise, state, rail_ref, created_at)
-       VALUES(?,?,?,?,?,'PROCESSED',?,?)`,
+      `INSERT INTO gateway_payouts(id, merchant_id, connection_id, provider, amount_paise, state, rail_ref,
+        external_id, account_ref, created_at)
+       VALUES(?,?,?,?,?,'PROCESSED',?,?,?,?)`,
       id,
       user.id,
       connection.id,
       connection.provider,
       amount_paise,
       railRef,
+      connection.external_id,
+      connection.account_ref,
       Date.now(),
     )
     queueEvent('PAYOUT_PROCESSED', APP_FOR_PROVIDER[connection.provider as Provider], {
       payout_id: id,
       merchant_id: user.id,
+      merchant_name: user.business_name || user.name,
       amount_paise,
       rail_ref: railRef,
+      account_ref: mask(connection.account_ref),
+    }, connection.external_id)
+    queueEvent('PAYOUT_PROCESSED', 'SNSX_FIN_SYSTEM', {
+      payout_id: id,
+      merchant_id: user.id,
+      amount_paise,
+      provider: connection.provider,
+    }, connection.external_id)
+    appendAudit(user.id, 'gateway_payout_processed', id, {
+      amount_paise,
+      provider: connection.provider,
+      connection_id: connection.id,
+      external_id: connection.external_id,
     })
-    appendAudit(user.id, 'gateway_payout_processed', id, { amount_paise, provider: connection.provider })
     return getPayout(id)
   })
 }
@@ -1008,7 +1623,11 @@ export function requestPayout(token: string, input: any) {
 export function getPayout(id: string) {
   const row = one<any>('SELECT * FROM gateway_payouts WHERE id = ?', id)
   if (!row) throw new AppError('payout not found', 404, 'NOT_FOUND')
-  return { ...row, provider_label: PROVIDER_LABEL[row.provider as Provider] }
+  return {
+    ...row,
+    provider_label: PROVIDER_LABEL[row.provider as Provider],
+    account_ref_masked: mask(row.account_ref),
+  }
 }
 
 export function listPayouts(token: string) {
@@ -1016,7 +1635,11 @@ export function listPayouts(token: string) {
   return many<any>(
     'SELECT * FROM gateway_payouts WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 200',
     user.id,
-  ).map((row) => ({ ...row, provider_label: PROVIDER_LABEL[row.provider as Provider] }))
+  ).map((row) => ({
+    ...row,
+    provider_label: PROVIDER_LABEL[row.provider as Provider],
+    account_ref_masked: mask(row.account_ref),
+  }))
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1245,6 +1868,10 @@ export function gatewayDashboard(token: string) {
     ? Math.round(((payments.filter((p) => p.state === 'SETTLED').length) / analytics.payments) * 100)
     : 0
   const connections = listConnections(token)
+  const connectionRequests = listConnectionRequests(token)
+  const available = availableAccounts(token)
+  const pendingRequests = connectionRequests.filter((r) => r.status === 'PENDING')
+  const rejectedRequests = connectionRequests.filter((r) => r.status === 'REJECTED')
   return {
     role: user.role,
     wallet,
@@ -1252,15 +1879,36 @@ export function gatewayDashboard(token: string) {
     daily,
     recent_payments: payments.slice(0, 8),
     top_links: topLinks,
+    connections,
+    connection_requests: connectionRequests,
+    available_accounts: available,
+    payout_destinations: connections.map((c) => ({
+      connection_id: c.id,
+      provider: c.provider,
+      provider_label: c.provider_label,
+      account_ref_masked: c.account_ref_masked,
+      holder_name: c.holder_name,
+      accepted_at: c.accepted_at,
+      request_id: c.request_id,
+      state: 'ACCEPTED',
+    })),
     onboarding: {
       account_created: true,
       identity_connected: connections.length > 0,
+      identity_requested: connectionRequests.length > 0,
       first_link: links.length > 0,
       first_payment: payments.length > 0,
       api_key: listApiKeys(token).length > 0,
       webhook: listWebhooks(token).length > 0,
     },
-    notice: 'Closed-loop sandbox. No real money, no live bank API, no external app contact.',
+    connection_summary: {
+      accepted: connections.length,
+      pending: pendingRequests.length,
+      rejected: rejectedRequests.length,
+      available: available.filter((a) => a.state === 'AVAILABLE').length,
+    },
+    notice:
+      'Closed-loop sandbox. Connections exist only after the matching partner account accepts the request. No real money, no live bank API, no external app contact.',
   }
 }
 
@@ -1273,43 +1921,77 @@ export function gatewayOverview() {
   return {
     users: count('SELECT COUNT(*) AS n FROM gateway_users'),
     merchants: count("SELECT COUNT(*) AS n FROM gateway_users WHERE role = 'merchant'"),
-    identities: count("SELECT COUNT(*) AS n FROM external_identities WHERE state = 'ACTIVE'"),
-    self_declared_identities: count("SELECT COUNT(*) AS n FROM external_identities WHERE source = 'SELF_DECLARED'"),
+    customers: count("SELECT COUNT(*) AS n FROM gateway_users WHERE role = 'customer'"),
+    suspended_users: count("SELECT COUNT(*) AS n FROM gateway_users WHERE state != 'ACTIVE'"),
+    partner_accounts: count("SELECT COUNT(*) AS n FROM external_identities WHERE state = 'ACTIVE' AND source = 'PARTNER'"),
+    archived_identities: count("SELECT COUNT(*) AS n FROM external_identities WHERE state = 'ARCHIVED'"),
+    legacy_identities: count("SELECT COUNT(*) AS n FROM external_identities WHERE source IN ('SEED','SELF_DECLARED')"),
     connections: count("SELECT COUNT(*) AS n FROM user_connections WHERE state = 'ACTIVE'"),
+    pending_requests: count("SELECT COUNT(*) AS n FROM gateway_connection_requests WHERE status = 'PENDING'"),
+    accepted_requests: count("SELECT COUNT(*) AS n FROM gateway_connection_requests WHERE status = 'ACCEPTED'"),
+    rejected_requests: count("SELECT COUNT(*) AS n FROM gateway_connection_requests WHERE status = 'REJECTED'"),
+    cancelled_requests: count("SELECT COUNT(*) AS n FROM gateway_connection_requests WHERE status = 'CANCELLED'"),
     products: count("SELECT COUNT(*) AS n FROM gateway_products WHERE state = 'ACTIVE'"),
-    customers: count('SELECT COUNT(*) AS n FROM gateway_customers'),
+    gateway_customers: count('SELECT COUNT(*) AS n FROM gateway_customers'),
     open_links: count("SELECT COUNT(*) AS n FROM payment_links WHERE state = 'OPEN'"),
     payments: count('SELECT COUNT(*) AS n FROM gateway_payments'),
     settled_paise: count("SELECT COALESCE(SUM(amount_paise),0) AS n FROM gateway_payments WHERE state = 'SETTLED'"),
     refunded_paise: count("SELECT COALESCE(SUM(amount_paise),0) AS n FROM gateway_payments WHERE state = 'REFUNDED'"),
     payouts_paise: count("SELECT COALESCE(SUM(amount_paise),0) AS n FROM gateway_payouts WHERE state = 'PROCESSED'"),
+    wallet_balance_paise: count('SELECT COALESCE(SUM(balance_paise),0) AS n FROM gateway_wallets'),
     api_keys: count("SELECT COUNT(*) AS n FROM gateway_api_keys WHERE state = 'ACTIVE'"),
     webhooks: count("SELECT COUNT(*) AS n FROM gateway_webhooks WHERE state = 'ACTIVE'"),
     queued_app_events: count("SELECT COUNT(*) AS n FROM gateway_events WHERE state = 'QUEUED'"),
-    sandbox_notice: 'Closed-loop sandbox. No real money, no live bank API, no external app was contacted.',
+    sandbox_notice:
+      'Closed-loop sandbox. Identity visibility is phone-matched, and every connection requires partner-app acceptance. No real money, no live bank API, no external app was contacted.',
   }
 }
 
-export function gatewayAdmin(
-  table: 'users' | 'connections' | 'identities' | 'products' | 'customers' | 'links' | 'payments' | 'settlements' | 'payouts' | 'api-keys' | 'webhooks' | 'events',
-) {
-  const queries: Record<typeof table, string> = {
-    users: 'SELECT id, phone, name, email, role, state, business_name, kyc_state, created_at FROM gateway_users ORDER BY created_at DESC LIMIT 200',
-    connections: `SELECT c.id, c.user_id, c.provider, c.state, c.connected_at, e.phone, e.account_ref, e.holder_name,
-      e.source, u.name AS user_name FROM user_connections c JOIN external_identities e ON e.id = c.external_id
-      JOIN gateway_users u ON u.id = c.user_id ORDER BY c.connected_at DESC LIMIT 200`,
-    identities: `SELECT id, provider, phone, account_ref, holder_name, state, source, verified, created_by
-      FROM external_identities ORDER BY provider, phone LIMIT 300`,
+export type AdminTable =
+  | 'users'
+  | 'connections'
+  | 'connection-requests'
+  | 'identities'
+  | 'partner-accounts'
+  | 'products'
+  | 'customers'
+  | 'links'
+  | 'payments'
+  | 'settlements'
+  | 'payouts'
+  | 'api-keys'
+  | 'webhooks'
+  | 'events'
+
+export function gatewayAdmin(table: AdminTable) {
+  const queries: Record<AdminTable, string> = {
+    users: `SELECT id, phone, name, email, role, state, business_name, kyc_state, created_at
+      FROM gateway_users ORDER BY created_at DESC LIMIT 300`,
+    connections: `SELECT c.id, c.user_id, c.request_id, c.provider, c.state, c.connected_at, c.accepted_at,
+      e.phone, e.account_ref, e.holder_name, e.source, u.name AS user_name, u.business_name
+      FROM user_connections c JOIN external_identities e ON e.id = c.external_id
+      JOIN gateway_users u ON u.id = c.user_id ORDER BY c.connected_at DESC LIMIT 300`,
+    'connection-requests': `SELECT r.*, u.name AS user_name, u.business_name, e.account_ref, e.holder_name
+      FROM gateway_connection_requests r JOIN gateway_users u ON u.id = r.user_id
+      JOIN external_identities e ON e.id = r.external_id
+      ORDER BY r.requested_at DESC LIMIT 300`,
+    identities: `SELECT id, provider, phone, account_ref, holder_name, state, source, verified, created_by,
+      partner_registered_at, last_login_at FROM external_identities ORDER BY provider, phone LIMIT 400`,
+    'partner-accounts': `SELECT id, provider, phone, account_ref, holder_name, state, source, verified,
+      partner_registered_at, last_login_at, opening_balance_paise
+      FROM external_identities WHERE source = 'PARTNER' ORDER BY partner_registered_at DESC LIMIT 300`,
     products: 'SELECT id, merchant_id, name, amount_paise, state, created_at FROM gateway_products ORDER BY created_at DESC LIMIT 200',
     customers: 'SELECT id, merchant_id, name, phone, email, created_at FROM gateway_customers ORDER BY created_at DESC LIMIT 200',
-    links: 'SELECT id, slug, merchant_id, amount_paise, product_name, settlement_provider, state, customer_id, created_at, expires_at FROM payment_links ORDER BY created_at DESC LIMIT 200',
+    links: `SELECT id, slug, merchant_id, amount_paise, product_name, settlement_provider, settlement_account_ref,
+      settlement_connection_id, state, customer_id, created_at, expires_at FROM payment_links
+      ORDER BY created_at DESC LIMIT 200`,
     payments: `SELECT p.*, l.product_name FROM gateway_payments p JOIN payment_links l ON l.id = p.link_id
-      ORDER BY p.created_at DESC LIMIT 200`,
-    settlements: 'SELECT * FROM gateway_settlements ORDER BY created_at DESC LIMIT 200',
-    payouts: 'SELECT * FROM gateway_payouts ORDER BY created_at DESC LIMIT 200',
+      ORDER BY p.created_at DESC LIMIT 300`,
+    settlements: 'SELECT * FROM gateway_settlements ORDER BY created_at DESC LIMIT 300',
+    payouts: 'SELECT * FROM gateway_payouts ORDER BY created_at DESC LIMIT 300',
     'api-keys': 'SELECT id, user_id, label, key_id, state, created_at, last_used_at FROM gateway_api_keys ORDER BY created_at DESC LIMIT 200',
     webhooks: 'SELECT id, user_id, url, events_json, state, created_at FROM gateway_webhooks ORDER BY created_at DESC LIMIT 200',
-    events: 'SELECT * FROM gateway_events ORDER BY created_at DESC LIMIT 200',
+    events: 'SELECT * FROM gateway_events ORDER BY created_at DESC LIMIT 300',
   }
   return many<any>(queries[table]).map((row) => {
     const copy: any = { ...row }
@@ -1322,4 +2004,165 @@ export function gatewayAdmin(
     if (typeof copy.events_json === 'string') copy.events = JSON.parse(copy.events_json)
     return copy
   })
+}
+
+export function gatewayAdminBalances() {
+  return many<any>(
+    `SELECT u.id, u.name, u.business_name, u.phone, u.role, u.state,
+      COALESCE(w.balance_paise,0) AS balance_paise,
+      (SELECT COALESCE(SUM(amount_paise),0) FROM gateway_payments p
+        WHERE p.merchant_id = u.id AND p.state = 'SETTLED') AS collected_paise,
+      (SELECT COALESCE(SUM(amount_paise),0) FROM gateway_payments p
+        WHERE p.payer_id = u.id AND p.state = 'SETTLED') AS paid_paise,
+      (SELECT COALESCE(SUM(amount_paise),0) FROM gateway_payouts po
+        WHERE po.merchant_id = u.id) AS payouts_paise,
+      (SELECT COUNT(*) FROM user_connections c WHERE c.user_id = u.id AND c.state = 'ACTIVE') AS connections,
+      (SELECT COUNT(*) FROM gateway_connection_requests r WHERE r.user_id = u.id AND r.status = 'PENDING') AS pending_requests
+     FROM gateway_users u LEFT JOIN gateway_wallets w ON w.user_id = u.id
+     ORDER BY balance_paise DESC, u.created_at DESC LIMIT 300`,
+  ).map((row) => ({ ...row, phone: mask(row.phone) }))
+}
+
+export function gatewayAdminUser(id: string) {
+  const user = one<any>('SELECT * FROM gateway_users WHERE id = ?', id)
+  if (!user) throw new AppError('user not found', 404, 'NOT_FOUND')
+  const connections = internalConnections(id).map(publicConnection)
+  const requests = many<any>(
+    `SELECT r.*, u.name AS user_name, u.business_name, e.account_ref, e.holder_name
+     FROM gateway_connection_requests r JOIN gateway_users u ON u.id = r.user_id
+     JOIN external_identities e ON e.id = r.external_id
+     WHERE r.user_id = ? ORDER BY r.requested_at DESC LIMIT 200`,
+    id,
+  ).map(connectionRequestView)
+  const matchingAccounts = many<any>(
+    `SELECT id, provider, phone, account_ref, holder_name, state, source, verified, partner_registered_at
+     FROM external_identities WHERE phone = ? ORDER BY provider`,
+    user.phone,
+  ).map((row) => ({
+    id: row.id,
+    provider: row.provider,
+    provider_label: PROVIDER_LABEL[row.provider as Provider],
+    phone_masked: mask(row.phone),
+    account_ref_masked: mask(row.account_ref),
+    holder_name: row.holder_name,
+    state: row.state,
+    source: row.source,
+    verified: row.verified === 1,
+    partner_registered_at: row.partner_registered_at || null,
+  }))
+  const payments = many<any>(
+    `SELECT p.id, p.link_id, p.slug, p.amount_paise, p.platform_fee_paise, p.provider, p.state, p.rail_ref,
+      p.payer_id, p.merchant_id, p.payer_connection_id, p.merchant_connection_id, p.created_at, l.product_name
+     FROM gateway_payments p JOIN payment_links l ON l.id = p.link_id
+     WHERE p.payer_id = ? OR p.merchant_id = ? ORDER BY p.created_at DESC LIMIT 200`,
+    id,
+    id,
+  )
+  const payouts = many<any>(
+    'SELECT * FROM gateway_payouts WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 200',
+    id,
+  )
+  const links = many<any>(
+    'SELECT * FROM payment_links WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 200',
+    id,
+  ).map(linkView)
+  const ledger = many<any>('SELECT * FROM gateway_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 200', id)
+  const audit = many<any>(
+    'SELECT seq, ts, actor, action, target, meta_json FROM audit_events WHERE actor = ? OR target = ? ORDER BY seq DESC LIMIT 200',
+    id,
+    id,
+  ).map((row) => ({ ...row, meta: JSON.parse(row.meta_json) }))
+  return {
+    user: { ...user, phone_masked: mask(user.phone) },
+    wallet: walletFor(id),
+    connections,
+    connection_requests: requests,
+    matching_partner_accounts: matchingAccounts,
+    payments,
+    payouts,
+    links,
+    ledger,
+    audit,
+    notice: 'Operator read-only detail. Money movement stays closed-loop sandbox only.',
+  }
+}
+
+export function gatewayAdminAction(action: string, input: any) {
+  const actor = String(input?.actor || 'operator')
+  if (action === 'suspend-user') {
+    const id = String(input?.user_id || '')
+    const user = one<any>('SELECT * FROM gateway_users WHERE id = ?', id)
+    if (!user) throw new AppError('user not found', 404, 'NOT_FOUND')
+    return transaction(() => {
+      run("UPDATE gateway_users SET state = 'SUSPENDED' WHERE id = ?", id)
+      run("UPDATE user_connections SET state = 'DISCONNECTED' WHERE user_id = ? AND state = 'ACTIVE'", id)
+      run(
+        `UPDATE gateway_connection_requests SET status = 'CANCELLED', decided_at = ?, decided_by = 'OPERATOR',
+          decision_reason = 'account suspended by operator' WHERE user_id = ? AND status = 'PENDING'`,
+        Date.now(),
+        id,
+      )
+      appendAudit(actor, 'admin_user_suspended', id, { reason: input?.reason || null })
+      return { ok: true, user_id: id, state: 'SUSPENDED' }
+    })
+  }
+  if (action === 'reactivate-user') {
+    const id = String(input?.user_id || '')
+    const user = one<any>('SELECT * FROM gateway_users WHERE id = ?', id)
+    if (!user) throw new AppError('user not found', 404, 'NOT_FOUND')
+    run("UPDATE gateway_users SET state = 'ACTIVE' WHERE id = ?", id)
+    appendAudit(actor, 'admin_user_reactivated', id, {})
+    return { ok: true, user_id: id, state: 'ACTIVE' }
+  }
+  if (action === 'cancel-request') {
+    const id = String(input?.request_id || '')
+    const row = one<any>('SELECT * FROM gateway_connection_requests WHERE id = ?', id)
+    if (!row) throw new AppError('connection request not found', 404, 'NOT_FOUND')
+    if (row.status !== 'PENDING') throw new AppError('only pending requests can be cancelled', 409, 'REQUEST_NOT_PENDING')
+    run(
+      `UPDATE gateway_connection_requests SET status = 'CANCELLED', decided_at = ?, decided_by = 'OPERATOR',
+        decision_reason = ? WHERE id = ?`,
+      Date.now(),
+      String(input?.reason || 'cancelled by operator').slice(0, 280),
+      id,
+    )
+    queueEvent('CONNECTION_REQUEST_CANCELLED', APP_FOR_PROVIDER[row.provider as Provider], {
+      request_id: id,
+      user_id: row.user_id,
+      by: 'OPERATOR',
+    }, row.external_id)
+    appendAudit(actor, 'admin_connection_request_cancelled', id, { user_id: row.user_id, provider: row.provider })
+    return { ok: true, request_id: id, status: 'CANCELLED' }
+  }
+  if (action === 'disconnect-connection') {
+    const id = String(input?.connection_id || '')
+    const row = one<any>('SELECT * FROM user_connections WHERE id = ?', id)
+    if (!row) throw new AppError('connection not found', 404, 'NOT_FOUND')
+    run("UPDATE user_connections SET state = 'DISCONNECTED' WHERE id = ?", id)
+    queueEvent('CONNECTION_DISCONNECTED', APP_FOR_PROVIDER[row.provider as Provider], {
+      connection_id: id,
+      user_id: row.user_id,
+      by: 'OPERATOR',
+    }, row.external_id)
+    appendAudit(actor, 'admin_connection_disconnected', id, { user_id: row.user_id, provider: row.provider })
+    return { ok: true, connection_id: id, state: 'DISCONNECTED' }
+  }
+  if (action === 'archive-partner-account') {
+    const id = String(input?.external_id || '')
+    const account = one<any>('SELECT * FROM external_identities WHERE id = ?', id)
+    if (!account) throw new AppError('partner account not found', 404, 'NOT_FOUND')
+    return transaction(() => {
+      run("UPDATE external_identities SET state = 'ARCHIVED', partner_token = NULL WHERE id = ?", id)
+      run("UPDATE user_connections SET state = 'DISCONNECTED' WHERE external_id = ? AND state = 'ACTIVE'", id)
+      run(
+        `UPDATE gateway_connection_requests SET status = 'CANCELLED', decided_at = ?, decided_by = 'OPERATOR',
+          decision_reason = 'partner account archived by operator' WHERE external_id = ? AND status = 'PENDING'`,
+        Date.now(),
+        id,
+      )
+      appendAudit(actor, 'admin_partner_account_archived', id, { provider: account.provider })
+      return { ok: true, external_id: id, state: 'ARCHIVED' }
+    })
+  }
+  throw new AppError('unknown admin action', 400, 'UNKNOWN_ACTION')
 }

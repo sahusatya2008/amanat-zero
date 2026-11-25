@@ -124,6 +124,18 @@
   .identity-line b { display: block; font-size: 12.5px } .identity-line span { color: var(--muted); font-size: 10.5px }
   .identity-line button { margin-left: auto }
 
+  .list { display: flex; flex-direction: column; gap: 9px }
+  .account-item { border: 1px solid var(--line); background: #0a1628; border-radius: 11px; padding: 11px }
+  .account-item .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px }
+  .account-item b { font-size: 12.5px }
+  .account-item .meta { color: var(--muted); font-size: 10.5px; margin-top: 4px }
+  .account-item .acts { margin-top: 8px }
+  .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 8px; font-size: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap }
+  .pill.ok { color: var(--mint); border-color: #1c5c4a; background: #0b2a24 }
+  .pill.wait { color: var(--gold); border-color: #5c4a1c; background: #2a240b }
+  .pill.bad { color: var(--red); border-color: #5c1c28; background: #2a0b11 }
+  .pill.info { color: var(--blue); border-color: #1c3c5c; background: #0b1c2a }
+
   .note { border: 1px solid #2a4466; background: #0a1a2c; color: var(--muted); border-radius: 10px; padding: 10px 12px; font-size: 11.5px; margin-top: 12px }
   .note b { color: var(--text) }
   .alert { border-radius: 10px; padding: 10px 12px; font-size: 12px; margin-top: 12px; border: 1px solid #5b2630; background: #2a0f15; color: var(--red) }
@@ -259,7 +271,7 @@
         <!-- sign in / quick register -->
         <div id="authPane" class="hidden">
           <div class="pay-head"><h1>Sign in to pay</h1><span class="step">Step 1 of 2</span></div>
-          <p class="sub">Use the phone linked to your SNSX Bank or Nadi Pay <b>sandbox</b> identity.</p>
+          <p class="sub">Sign in with the same phone registered on your SNSX Bank or Nadi Pay partner account.</p>
 
           <div class="tabs">
             <button id="tabSignin" class="on">I have an account</button>
@@ -282,35 +294,20 @@
             <p class="tiny muted" style="margin-top:8px">Accounts start with ₹5,000 in sandbox credits. No real money and no KYC document required here.</p>
           </div>
 
-          <div class="note"><b>Already registered at SNSX Bank or Nadi Pay?</b> That does not create an Amanat account by itself. Sign in here with the same phone, or add that phone to the local sandbox identity registry at the next step. No external app is contacted.</div>
+          <div class="note"><b>How matching works.</b> Amanat shows only partner accounts registered with your exact phone. You then send a connection request, and the partner app must accept it before this checkout can debit that account. No phone typing, no demo account, no auto-provisioning, no external app contact.</div>
         </div>
 
-        <!-- connect identity -->
+        <!-- choose a matching partner account -->
         <div id="identityPane" class="hidden">
-          <div class="pay-head"><h1>Choose payment identity</h1><span class="step">Step 2 of 2</span></div>
-          <p class="sub">Pick the sandbox identity to debit. Any phone can be added to the local registry — the old “identity not found” failure is fixed.</p>
+          <div class="pay-head"><h1>Choose a partner account</h1><span class="step">Step 2 of 2</span></div>
+          <p class="sub">Only SNSX Bank / Nadi Pay accounts registered with your exact Amanat phone are listed. The partner app must accept your request before you can pay.</p>
 
-          <div class="section" style="border-top:0;margin-top:12px;padding-top:0">
-            <div class="section-title">Provider</div>
-            <div class="providers">
-              <button class="provider on" data-provider="SNSX_BANK">
-                <span class="logo">SX</span><span><b>SNSX Bank</b><span>Sandbox identity</span></span>
-              </button>
-              <button class="provider" data-provider="NADI_PAY">
-                <span class="logo">NP</span><span><b>Nadi Pay</b><span>Sandbox identity</span></span>
-              </button>
-            </div>
-
-            <label for="identityPhone">Phone to match in the local registry</label>
-            <input id="identityPhone" inputmode="tel" placeholder="+919900000001" />
-            <p class="tiny muted" style="margin-top:6px">If this number is not in the registry yet, it is added locally as <b>self-declared</b>. That is not bank verification.</p>
-
-            <div class="demo-row" id="demoRow"></div>
-          </div>
-
+          <div id="availableAccounts" class="list" style="margin-top:12px"></div>
+          <div id="pendingNote" class="note hidden"></div>
           <div id="identityError" class="alert hidden"></div>
 
-          <button class="btn primary" id="connectBtn">Connect &amp; continue</button>
+          <button class="btn ghost sm" id="refreshAccounts" style="width:100%;margin-top:8px">Re-check matching accounts</button>
+          <a class="btn ghost sm" id="openPartnerApp" href="/partner" target="_blank" style="width:100%;margin-top:8px">Open partner app</a>
           <button class="btn ghost sm" id="backToPay" style="width:100%;margin-top:8px">Back</button>
         </div>
 
@@ -402,7 +399,7 @@ const dt = (ts) => ts ? new Date(ts).toLocaleString('en-IN', { dateStyle: 'mediu
 let token = localStorage.getItem(TOKEN_KEY) || ''
 let link = null
 let me = null
-let provider = 'SNSX_BANK'
+let selectedConnectionId = ''
 let busy = false
 let completed = false
 
@@ -464,7 +461,7 @@ function fillSummary() {
 
   const chips = []
   chips.push(`<span class="chip good">0% Amanat platform fee on UPI</span>`)
-  chips.push(`<span class="chip">${esc(link.settlement_provider === 'SNSX_BANK' ? 'SNSX Bank settlement' : 'Nadi Pay settlement')}</span>`)
+  chips.push(`<span class="chip">${esc(link.settlement_provider === 'SNSX_BANK' ? 'SNSX Bank settlement' : 'Nadi Pay settlement')}${link.settlement_account_ref_masked ? ' · ' + esc(link.settlement_account_ref_masked) : ''}</span>`)
   if (Array.isArray(link.conditions)) {
     for (const condition of link.conditions) {
       const labels = {
@@ -592,66 +589,79 @@ async function refreshSession() {
 
 function prepareIdentityPane() {
   $('identityError').classList.add('hidden')
-  const phone = me?.user?.phone_masked || ''
-  $('identityPhone').value = ''
-  $('identityPhone').placeholder = phone && phone !== '—' ? 'Your registered number, e.g. ' + phone : '+919900000001'
-  loadDemoIdentities()
-}
-
-async function loadDemoIdentities() {
-  try {
-    const demo = await api('/api/gateway/demo-identities')
-    $('demoRow').innerHTML = demo.slice(0, 6).map((identity) =>
-      `<button class="demo-chip" data-demo-provider="${esc(identity.provider)}" data-demo-phone="${esc(identity.phone)}">` +
-      `${esc(identity.provider === 'SNSX_BANK' ? 'SNSX' : 'Nadi')} ${esc(identity.phone)}</button>`).join('')
-    document.querySelectorAll('[data-demo-provider]').forEach((button) => {
-      button.onclick = () => {
-        provider = button.dataset.demoProvider
-        document.querySelectorAll('.provider').forEach((node) => node.classList.toggle('on', node.dataset.provider === provider))
-        $('identityPhone').value = button.dataset.demoPhone
-        $('identityPhone').focus()
+  const accounts = me?.available_accounts || []
+  const requests = me?.connection_requests || []
+  const pending = requests.filter((r) => r.status === 'PENDING')
+  const box = $('availableAccounts')
+  if (!accounts.length) {
+    box.innerHTML = `<div class="note"><b>No matching partner account found.</b><br/>Register this exact Amanat phone in the <a href="/partner" target="_blank">SNSX Bank / Nadi Pay partner app</a> first. Amanat never invents an account and never accepts a phone typed here.</div>`
+  } else {
+    box.innerHTML = accounts.map((account) => {
+      const action = account.state === 'AVAILABLE'
+        ? `<button class="btn soft sm" data-request-account="${esc(account.id)}">Request connection</button>`
+        : account.state === 'REJECTED'
+          ? `<button class="btn soft sm" data-request-account="${esc(account.id)}">Request again</button>`
+          : account.state === 'CONNECTED'
+            ? `<button class="btn primary sm" data-use-connection="${esc(account.connection_id)}">Use this account</button>`
+            : account.state === 'PENDING'
+              ? '<span class="pill wait">Waiting for partner app</span>'
+              : '<span class="pill bad">Another account is already connected</span>'
+      const cls = account.state === 'CONNECTED' ? 'ok' : account.state === 'PENDING' ? 'wait' : account.state === 'REJECTED' ? 'bad' : 'info'
+      return `<div class="account-item">
+        <div class="head">
+          <div><b>${esc(account.provider_label)} · ${esc(account.account_ref_masked)}</b>
+            <div class="meta">${esc(account.holder_name)} · phone ${esc(account.phone_masked)}</div>
+          </div>
+          <span class="pill ${cls}">${esc(account.state)}</span>
+        </div>
+        <div class="meta">${account.requested_at ? 'Requested ' + dt(account.requested_at) : 'Matched by your exact Amanat phone.'}${account.decision_reason ? ' · ' + esc(account.decision_reason) : ''}</div>
+        <div class="acts">${action}</div>
+      </div>`
+    }).join('')
+  }
+  $('pendingNote').classList.toggle('hidden', !pending.length)
+  if (pending.length) {
+    $('pendingNote').innerHTML = `<b>${pending.length} request waiting for partner approval.</b><br/>Open the partner app for the matching account and accept the request. This page does not bypass that decision.`
+  }
+  document.querySelectorAll('[data-request-account]').forEach((button) => {
+    button.onclick = async () => {
+      button.disabled = true
+      $('identityError').classList.add('hidden')
+      try {
+        await api('/api/gateway/connection-requests', {
+          method: 'POST',
+          body: JSON.stringify({ external_id: button.dataset.requestAccount }),
+        })
+        toast('Request sent to the partner app')
+        await refreshSession()
+      } catch (error) {
+        $('identityError').classList.remove('hidden')
+        $('identityError').textContent = error.message
+        button.disabled = false
       }
-    })
-  } catch {
-    $('demoRow').innerHTML = ''
-  }
+    }
+  })
+  document.querySelectorAll('[data-use-connection]').forEach((button) => {
+    button.onclick = () => {
+      selectedConnectionId = button.dataset.useConnection
+      show('payPane')
+      renderPayPane()
+    }
+  })
 }
 
-document.querySelectorAll('.provider').forEach((button) => {
-  button.onclick = () => {
-    provider = button.dataset.provider
-    document.querySelectorAll('.provider').forEach((node) => node.classList.toggle('on', node === button))
-  }
-})
+$('refreshAccounts').onclick = async () => {
+  try { await refreshSession(); toast('Matching accounts refreshed') } catch (error) { toast(error.message) }
+}
 
 $('backToPay').onclick = () => { show('payPane'); renderPayPane() }
 
-$('connectBtn').onclick = async () => {
-  const phone = $('identityPhone').value.trim()
-  if (!phone) { $('identityPhone').focus(); return }
-  const button = $('connectBtn')
-  button.disabled = true; button.innerHTML = '<span class="spinner"></span> Connecting sandbox identity…'
-  $('identityError').classList.add('hidden')
-  try {
-    // The backend adds a missing phone to the local sandbox registry by default.
-    const connection = await api('/api/gateway/connect', {
-      method: 'POST',
-      body: JSON.stringify({ provider, phone, holder_name: me?.user?.name, auto_provision: true }),
-    })
-    toast(connection.already_connected ? 'Identity already connected' : 'Sandbox identity connected')
-    await refreshSession()
-  } catch (error) {
-    $('identityError').classList.remove('hidden')
-    $('identityError').textContent = error.message
-  } finally {
-    button.disabled = false; button.textContent = 'Connect & continue'
-  }
-}
-
 function renderPayPane() {
-  const connection = me.connections[0]
+  const connection = me.connections.find((c) => c.id === selectedConnectionId) || me.connections[0]
+  if (!connection) { show('identityPane'); prepareIdentityPane(); return }
+  selectedConnectionId = connection.id
   $('payIdentityLabel').textContent = connection.provider_label || connection.provider
-  $('payIdentityRef').textContent = `${connection.holder_name || 'Sandbox holder'} · ${connection.account_ref_masked || '—'} · ${connection.verified ? 'registry verified' : 'self-declared'}`
+  $('payIdentityRef').textContent = `${connection.holder_name || 'Partner holder'} · ${connection.account_ref_masked || '—'} · accepted ${dt(connection.accepted_at)}`
   const balance = me.wallet.balance_paise
   $('walletBalance').textContent = inr(balance)
   const after = balance - link.amount_paise
@@ -701,7 +711,7 @@ $('payBtn').onclick = async () => {
   try {
     const result = await api('/api/gateway/pay', {
       method: 'POST',
-      body: JSON.stringify({ slug, idempotency_key: idempotencyKey }),
+      body: JSON.stringify({ slug, idempotency_key: idempotencyKey, connection_id: selectedConnectionId || undefined }),
       headers: { 'idempotency-key': idempotencyKey },
     })
     completed = true
@@ -714,8 +724,12 @@ $('payBtn').onclick = async () => {
       me = await api('/api/gateway/me').catch(() => me)
       renderPayPane()
     }
-    if (error.code === 'NO_IDENTITY') {
+    if (error.code === 'NO_IDENTITY' || error.code === 'CONNECTION_NOT_FOUND') {
       show('identityPane'); prepareIdentityPane()
+    }
+    if (error.code === 'SETTLEMENT_CONNECTION_INACTIVE' || error.code === 'LINK_REQUIRES_PARTNER_SETTLEMENT') {
+      show('fatalPane')
+      $('fatalMessage').textContent = error.message
     }
     if (error.code === 'LINK_CLOSED' || error.code === 'LINK_EXPIRED') {
       show('fatalPane')

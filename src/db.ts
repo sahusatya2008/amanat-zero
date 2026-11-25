@@ -403,6 +403,26 @@ db.exec(`
     state TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS gateway_connection_requests (
+    id TEXT PRIMARY KEY,
+    request_ref TEXT NOT NULL UNIQUE,
+    user_id TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    status TEXT NOT NULL,
+    note TEXT,
+    requested_at INTEGER NOT NULL,
+    decided_at INTEGER,
+    decided_by TEXT,
+    decision_reason TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_conn_requests_user
+    ON gateway_connection_requests(user_id, provider, status);
+  CREATE INDEX IF NOT EXISTS idx_conn_requests_external
+    ON gateway_connection_requests(external_id, status);
 `)
 
 /**
@@ -420,11 +440,61 @@ export function ensureColumn(table: string, column: string, ddl: string) {
 ensureColumn('external_identities', 'source', "TEXT NOT NULL DEFAULT 'SEED'")
 ensureColumn('external_identities', 'created_by', 'TEXT')
 ensureColumn('external_identities', 'verified', 'INTEGER NOT NULL DEFAULT 1')
+ensureColumn('external_identities', 'pin_hash', 'TEXT')
+ensureColumn('external_identities', 'pin_salt', 'TEXT')
+ensureColumn('external_identities', 'partner_token', 'TEXT')
+ensureColumn('external_identities', 'partner_registered_at', 'INTEGER')
+ensureColumn('external_identities', 'last_login_at', 'INTEGER')
+ensureColumn('external_identities', 'opening_balance_paise', 'INTEGER NOT NULL DEFAULT 0')
 ensureColumn('gateway_users', 'business_name', 'TEXT')
 ensureColumn('gateway_users', 'kyc_state', "TEXT NOT NULL DEFAULT 'SANDBOX_VERIFIED'")
 ensureColumn('payment_links', 'customer_id', 'TEXT')
 ensureColumn('payment_links', 'product_id', 'TEXT')
+ensureColumn('payment_links', 'settlement_external_id', 'TEXT')
+ensureColumn('payment_links', 'settlement_connection_id', 'TEXT')
+ensureColumn('payment_links', 'settlement_account_ref', 'TEXT')
+ensureColumn('payment_links', 'settlement_holder_name', 'TEXT')
 ensureColumn('gateway_payments', 'customer_id', 'TEXT')
+ensureColumn('gateway_payments', 'payer_connection_id', 'TEXT')
+ensureColumn('gateway_payments', 'payer_external_id', 'TEXT')
+ensureColumn('gateway_payments', 'merchant_connection_id', 'TEXT')
+ensureColumn('gateway_payments', 'merchant_external_id', 'TEXT')
+ensureColumn('gateway_payments', 'settlement_account_ref', 'TEXT')
+ensureColumn('gateway_settlements', 'connection_id', 'TEXT')
+ensureColumn('gateway_settlements', 'external_id', 'TEXT')
+ensureColumn('gateway_payouts', 'external_id', 'TEXT')
+ensureColumn('gateway_payouts', 'account_ref', 'TEXT')
+ensureColumn('gateway_events', 'external_id', 'TEXT')
+ensureColumn('user_connections', 'request_id', 'TEXT')
+ensureColumn('user_connections', 'accepted_at', 'INTEGER')
+
+/**
+ * One-time strict-identity migration.
+ *
+ * The old gateway let anybody type any phone and auto-created a "sandbox
+ * identity". That is exactly the behaviour this rebuild removes. Existing
+ * self-declared and seed rows are archived, and their connections are closed.
+ * From here on, partner accounts exist only through partner-app onboarding and
+ * are visible only to an Amanat user with the same registered phone.
+ */
+const strictIdentityMigration = one<{ value: string }>(
+  "SELECT value FROM meta WHERE key = 'gateway_strict_identity_v1'",
+)
+if (!strictIdentityMigration) {
+  db.exec(`
+    UPDATE user_connections SET state = 'DISCONNECTED'
+      WHERE external_id IN (SELECT id FROM external_identities WHERE source IN ('SEED','SELF_DECLARED'));
+    UPDATE gateway_connection_requests
+      SET status = 'CANCELLED',
+          decided_at = CAST(strftime('%s','now') AS INTEGER) * 1000,
+          decision_reason = 'strict identity migration'
+      WHERE status = 'PENDING'
+        AND external_id IN (SELECT id FROM external_identities WHERE source IN ('SEED','SELF_DECLARED'));
+    UPDATE external_identities SET state = 'ARCHIVED'
+      WHERE source IN ('SEED','SELF_DECLARED');
+  `)
+  run("INSERT INTO meta(key, value) VALUES('gateway_strict_identity_v1', ?)", String(Date.now()))
+}
 
 export function one<T = any>(sql: string, ...params: any[]): T | null {
   const row = db.prepare(sql).get(...params) as any

@@ -142,10 +142,11 @@
     <div class="auth-brand">SNSX <span>Fin System</span> · Amanat Pay</div>
     <div class="auth-copy">
       <h1>Your payments.<br/>Your rules.</h1>
-      <p>A complete closed-loop gateway for SNSX Bank and Nadi Pay identities. Payment links, hosted checkout, products, customers, payouts, analytics and developer tools.</p>
+      <p>Strict, phone-matched connections to SNSX Bank and Nadi Pay partner accounts. A partner account appears only when its registered phone exactly matches your Amanat phone — and it becomes usable only after the partner app accepts your request.</p>
       <div class="auth-points">
+        <div><b>No phone guessing</b> — you can only request accounts the system already matches to your number.</div>
+        <div><b>Partner approval</b> — accept or reject happens on the SNSX Bank / Nadi Pay side.</div>
         <div><b>0% Amanat platform fee on UPI</b> — partner MDR disclosed separately when live.</div>
-        <div><b>Signed receipts</b> — every payment is independently verifiable.</div>
         <div><b>Sandbox only</b> — no real money, no live bank API, no approval claim.</div>
       </div>
     </div>
@@ -176,8 +177,11 @@
       </div>
 
       <div class="demo-box">
-        Demo identities: <code>+919900000001/2</code> (SNSX Bank) · <code>+919910000001/2</code> (Nadi Pay).
-        Any other phone is added to the local registry when you connect it.
+        <b style="color:var(--gold)">How connection works now</b><br/>
+        1. Register your SNSX Bank / Nadi Pay account in the <a href="/partner" target="_blank">partner app</a> with the same phone.<br/>
+        2. Return here — only accounts matching your Amanat phone are shown.<br/>
+        3. Request one. It stays pending until the partner app accepts or rejects it.<br/>
+        No phone typing, no demo identities, no auto-provisioning.
       </div>
     </div>
   </div>
@@ -241,7 +245,7 @@ const short = (v, n = 14) => v ? String(v).slice(0, n) + '…' : '—'
 const statePill = (s) => `<span class="pill ${String(s).toLowerCase()}">${esc(s)}</span>`
 
 let token = localStorage.getItem(TOKEN_KEY) || ''
-let state = { me: null, dash: null, links: [], payments: [], products: [], customers: [], payouts: [], keys: [], hooks: [], demo: [] }
+let state = { me: null, dash: null, links: [], payments: [], products: [], customers: [], payouts: [], keys: [], hooks: [], available: [], requests: [] }
 let currentView = 'overview'
 let customerDetail = null
 
@@ -280,7 +284,22 @@ function copyText(text) {
 
 function connectionOptions(selected) {
   const conns = state.me?.connections || []
+  if (!conns.length) return '<option value="">No accepted partner account yet</option>'
   return conns.map((c) => `<option value="${esc(c.provider)}" ${c.provider === selected ? 'selected' : ''}>${esc(c.provider_label || c.provider)} · ${esc(c.account_ref_masked)}</option>`).join('')
+}
+
+function connectionSummaryTable() {
+  const conns = state.me?.connections || []
+  const requests = state.requests || []
+  if (!conns.length && !requests.length) {
+    return '<div class="empty">No partner accounts match your phone yet. Register the same phone in the <a href="/partner" target="_blank">partner app</a> first.</div>'
+  }
+  return `<div class="table-wrap"><table>
+    <thead><tr><th>Provider</th><th>Partner account</th><th>State</th><th>Request</th><th>Updated</th></tr></thead>
+    <tbody>${[
+      ...conns.map((c) => `<tr><td>${esc(c.provider_label)}</td><td>${esc(c.account_ref_masked)}</td><td>${statePill('ACCEPTED')}</td><td class="muted">${esc(c.request_id || '—')}</td><td class="muted">${dt(c.accepted_at)}</td></tr>`),
+      ...requests.filter((r) => r.status !== 'ACCEPTED').map((r) => `<tr><td>${esc(r.provider_label)}</td><td>${esc(r.account_ref_masked)}</td><td>${statePill(r.status)}</td><td class="muted">${esc(r.request_ref)}</td><td class="muted">${dt(r.decided_at || r.requested_at)}</td></tr>`),
+    ].join('')}</tbody></table></div>`
 }
 
 /* ------------------------------------------------------------------ */
@@ -318,7 +337,8 @@ $('logout').onclick = () => { token = ''; localStorage.removeItem(TOKEN_KEY); lo
 /* ------------------------------------------------------------------ */
 async function loadAll() {
   state.me = await api('/api/gateway/me')
-  state.demo = await api('/api/gateway/demo-identities').catch(() => [])
+  state.available = state.me.available_accounts || []
+  state.requests = state.me.connection_requests || []
   const merchant = state.me.user.role === 'merchant'
   const calls = [
     api('/api/gateway/links').then((v) => state.links = v).catch(() => state.links = []),
@@ -377,10 +397,10 @@ const TITLES = {
   links: ['Payment links', 'Create and share hosted checkout links'],
   products: ['Products', 'Reusable catalogue items for links'],
   customers: ['Customers', 'Your merchant customer directory'],
-  payouts: ['Payouts', 'Move sandbox balance to a settlement identity'],
+  payouts: ['Payouts', 'Only partner-accepted connections can receive payouts'],
   reports: ['Reports', 'Collections, providers and daily performance'],
   developers: ['Developers', 'API keys, webhooks and integration docs'],
-  settings: ['Settings', 'Profile, identities and sandbox controls'],
+  settings: ['Partner connections', 'Phone-matched accounts and approval status'],
 }
 
 function render(view) {
@@ -408,21 +428,24 @@ function viewOverview() {
   const customer = state.me.user.role === 'customer'
   if (customer) {
     const paid = state.payments.filter((p) => p.payer_id === state.me.user.id)
+    const pending = state.requests.filter((r) => r.status === 'PENDING')
     return `
-      <div class="grid cols-3">
+      <div class="grid cols-4">
         <div class="stat"><div class="k">Sandbox wallet</div><div class="v green">${money(state.me.wallet.balance_paise)}</div><div class="d">No real money</div></div>
         <div class="stat"><div class="k">Payments made</div><div class="v">${paid.length}</div><div class="d">Across all merchants</div></div>
-        <div class="stat"><div class="k">Connected identities</div><div class="v">${state.me.connections.length}</div><div class="d">SNSX Bank / Nadi Pay</div></div>
+        <div class="stat"><div class="k">Accepted connections</div><div class="v">${state.me.connections.length}</div><div class="d">SNSX Bank / Nadi Pay</div></div>
+        <div class="stat"><div class="k">Pending requests</div><div class="v">${pending.length}</div><div class="d">Waiting for partner app</div></div>
       </div>
       <div class="card" style="margin-top:14px">
         <h3>Your payments</h3><p class="sub">Receipts are publicly verifiable.</p>
         ${paymentsTable(paid, false)}
       </div>
       <div class="card" style="margin-top:14px">
-        <h3>Quick links</h3>
-        <div class="row" style="margin-top:8px">
-          <a class="btn soft" href="/gateway" onclick="return false">You are here</a>
-          <button class="btn ghost" data-goto="settings">Manage identities</button>
+        <h3>Connection status</h3><p class="sub">Only partner accounts registered with your exact phone are visible.</p>
+        ${connectionSummaryTable()}
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost" data-goto="settings">Manage partner connections</button>
+          <a class="btn soft" href="/partner" target="_blank">Open partner app</a>
         </div>
       </div>`
   }
@@ -433,7 +456,8 @@ function viewOverview() {
   const labels = dash.daily.map((d) => `<span>${day(d.date)}</span>`).join('')
   const checks = [
     ['account_created', 'Account created', null],
-    ['identity_connected', 'Connect a settlement identity', 'settings'],
+    ['identity_requested', 'Request a phone-matched partner account', 'settings'],
+    ['identity_connected', 'Partner app accepted the connection', 'settings'],
     ['first_link', 'Create your first payment link', 'links'],
     ['first_payment', 'Receive a sandbox payment', 'transactions'],
     ['api_key', 'Create a test API key', 'developers'],
@@ -443,7 +467,7 @@ function viewOverview() {
   return `
     <div class="grid cols-4">
       <div class="stat"><div class="k">Net collected</div><div class="v green">${money(a.net_settled_paise)}</div><div class="d">${a.payments} payments</div></div>
-      <div class="stat"><div class="k">Success rate</div><div class="v">${a.success_rate}%</div><div class="d">${a.unique_payers} unique payers</div></div>
+      <div class="stat"><div class="k">Accepted connections</div><div class="v">${dash.connection_summary.accepted}</div><div class="d">${dash.connection_summary.pending} pending · ${dash.connection_summary.rejected} rejected</div></div>
       <div class="stat"><div class="k">Avg ticket</div><div class="v">${money(a.avg_ticket_paise)}</div><div class="d">${a.links_created} links created</div></div>
       <div class="stat"><div class="k">Refunded</div><div class="v">${money(a.refunded_paise)}</div><div class="d">Platform fee ${money(a.platform_fee_paise)}</div></div>
     </div>
@@ -454,13 +478,18 @@ function viewOverview() {
         <div class="chart-labels">${labels}</div>
       </div>
       <div class="card">
-        <h3>Onboarding · ${done}/${checks.length}</h3><p class="sub">Finish these to use the full gateway</p>
+        <h3>Onboarding · ${done}/${checks.length}</h3><p class="sub">Connections require partner-app acceptance</p>
         <div class="checklist">
           ${checks.map(([k, label, view]) => `<div class="check ${dash.onboarding[k] ? 'done' : ''}">
             <span class="dot">${dash.onboarding[k] ? '✓' : '•'}</span><span>${label}</span>
             ${!dash.onboarding[k] && view ? `<a href="#" data-goto="${view}">Open</a>` : ''}</div>`).join('')}
         </div>
       </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="top"><h3 style="margin:0">Connection status</h3><button class="btn ghost sm" data-goto="settings">Manage</button></div>
+      <p class="sub">Accepted, pending and rejected partner-account requests.</p>
+      ${connectionSummaryTable()}
     </div>
     <div class="grid cols-2" style="margin-top:14px">
       <div class="card">
@@ -531,18 +560,20 @@ function viewLinks() {
       <label>Description</label><textarea id="linkDescription" placeholder="What the customer is paying for"></textarea>
       <label>Photo (optional, max 2 MB)</label><input id="linkPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
       <div class="file-note" id="photoNote">PNG, JPEG, WebP or GIF</div>
-      <label>Settlement identity</label><select id="linkProvider">${connectionOptions()}</select>
+      <label>Settlement partner account (accepted only)</label><select id="linkProvider">${connectionOptions()}</select>
+      <div class="file-note">${(state.me.connections || []).length ? 'Payments settle only to this accepted partner account.' : 'No accepted partner account yet. <a href="#" data-goto="settings">Request a matching account</a> and approve it in the partner app.'}</div>
       <label>Valid for (hours)</label><input id="linkHours" type="number" min="1" value="168" />
       <label>Rules</label>
       <label><input type="checkbox" id="condSingle" style="width:auto" /> Single use</label>
-      <label><input type="checkbox" id="condSnsx" style="width:auto" /> Payer must have SNSX Bank identity</label>
-      <label><input type="checkbox" id="condNadi" style="width:auto" /> Payer must have Nadi Pay identity</label>
-      <button class="btn" id="createLinkBtn" style="width:100%;justify-content:center;margin-top:12px">Generate link</button>
+      <label><input type="checkbox" id="condSnsx" style="width:auto" /> Payer must have an accepted SNSX Bank connection</label>
+      <label><input type="checkbox" id="condNadi" style="width:auto" /> Payer must have an accepted Nadi Pay connection</label>
+      <button class="btn" id="createLinkBtn" style="width:100%;justify-content:center;margin-top:12px" ${(state.me.connections || []).length ? '' : 'disabled'}>Generate link</button>
       <div id="createdLink"></div>
     </div>` : ''
   const list = state.links.length ? state.links.map((l) => `<div class="item">
-      <div class="top"><b>${esc(l.product_name)}</b> ${statePill(l.state)} <span class="pill">${esc(l.settlement_provider)}</span></div>
+      <div class="top"><b>${esc(l.product_name)}</b> ${statePill(l.state)} <span class="pill">${esc(l.settlement_provider_label || l.settlement_provider)}</span></div>
       <div class="meta">${money(l.amount_paise)} · ${esc(l.description || 'No description')} · expires ${dt(l.expires_at)}</div>
+      <div class="meta">Settlement ${esc(l.settlement_account_ref_masked || 'legacy — recreate link')}${l.settlement_holder_name ? ' · ' + esc(l.settlement_holder_name) : ''}</div>
       <div class="meta">${l.conditions.length ? l.conditions.map((c) => `<span class="pill">${esc(c.type)}</span>`).join(' ') : '<span class="pill">no rules</span>'}</div>
       <div class="acts">
         <a class="btn soft sm" href="/pay/${esc(l.slug)}" target="_blank">Open</a>
@@ -616,12 +647,18 @@ function viewCustomers() {
 /* ------------------------------------------------------------------ */
 function viewPayouts() {
   const rows = state.payouts.length ? `<div class="table-wrap"><table>
-    <thead><tr><th>Payout</th><th>Amount</th><th>Provider</th><th>State</th><th>Rail ref</th><th>Date</th></tr></thead>
-    <tbody>${state.payouts.map((p) => `<tr><td><code>${esc(short(p.id, 16))}</code></td><td>${money(p.amount_paise)}</td><td>${esc(p.provider_label || p.provider)}</td><td>${statePill(p.state)}</td><td class="muted">${esc(short(p.rail_ref, 22))}</td><td class="muted">${dt(p.created_at)}</td></tr>`).join('')}</tbody></table></div>`
+    <thead><tr><th>Payout</th><th>Amount</th><th>Provider</th><th>Partner account</th><th>State</th><th>Rail ref</th><th>Date</th></tr></thead>
+    <tbody>${state.payouts.map((p) => `<tr><td><code>${esc(short(p.id, 16))}</code></td><td>${money(p.amount_paise)}</td><td>${esc(p.provider_label || p.provider)}</td><td class="mono">${esc(p.account_ref_masked || '—')}</td><td>${statePill(p.state)}</td><td class="muted">${esc(short(p.rail_ref, 22))}</td><td class="muted">${dt(p.created_at)}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="empty">No payouts yet</div>'
+  const conns = state.me.connections || []
+  const requestRows = state.requests.filter((r) => r.status !== 'ACCEPTED')
+  const statusPanel = conns.length || requestRows.length ? `<div class="list">${[
+    ...conns.map((c) => `<div class="item"><div class="top"><b>${esc(c.provider_label)} · ${esc(c.account_ref_masked)}</b>${statePill('ACCEPTED')}</div><div class="meta">Accepted ${dt(c.accepted_at)} · request ${esc(c.request_id || '—')}</div></div>`),
+    ...requestRows.map((r) => `<div class="item"><div class="top"><b>${esc(r.provider_label)} · ${esc(r.account_ref_masked)}</b>${statePill(r.status)}</div><div class="meta">${esc(r.request_ref)} · ${dt(r.decided_at || r.requested_at)}${r.decision_reason ? ' · ' + esc(r.decision_reason) : ''}</div></div>`),
+  ].join('')}</div>` : '<div class="empty">No matching partner accounts yet.</div>'
   return `<div class="grid cols-2">
     <div class="card">
-      <h3>Sandbox balance</h3><p class="sub">Top up or pay out to a connected identity</p>
+      <h3>Sandbox balance</h3><p class="sub">Payouts go only to an accepted partner connection</p>
       <div class="stat" style="margin-bottom:12px"><div class="k">Available</div><div class="v green">${money(state.me.wallet.balance_paise)}</div></div>
       <div class="row">
         <div><label>Add sandbox credits (₹)</label><input id="topupAmount" type="number" min="1" value="1000" /></div>
@@ -629,11 +666,12 @@ function viewPayouts() {
       </div>
       <div class="divider"></div>
       <label>Payout amount (₹)</label><input id="payoutAmount" type="number" min="1" step="0.01" value="500.00" />
-      <label>Settlement identity</label><select id="payoutConnection">${(state.me.connections || []).map((c) => `<option value="${esc(c.id)}">${esc(c.provider_label || c.provider)} · ${esc(c.account_ref_masked)}</option>`).join('')}</select>
-      <button class="btn" id="payoutBtn" style="width:100%;justify-content:center;margin-top:12px">Request sandbox payout</button>
-      <p class="muted" style="font-size:11px">No real bank transfer. Payouts are local ledger entries.</p>
+      <label>Accepted settlement partner account</label><select id="payoutConnection">${conns.map((c) => `<option value="${esc(c.id)}">${esc(c.provider_label || c.provider)} · ${esc(c.account_ref_masked)}</option>`).join('') || '<option value="">No accepted connection</option>'}</select>
+      <button class="btn" id="payoutBtn" style="width:100%;justify-content:center;margin-top:12px" ${conns.length ? '' : 'disabled'}>Request sandbox payout</button>
+      <p class="muted" style="font-size:11px">No real bank transfer. Payouts are local ledger entries and appear in the partner app.</p>
     </div>
     <div class="card"><h3>Payout history</h3><p class="sub">Sandbox only</p>${rows}</div>
+    <div class="card" style="grid-column:1/-1"><h3>Connection status at payouts</h3><p class="sub">Accepted, pending and rejected partner-account requests</p>${statusPanel}</div>
   </div>`
 }
 
@@ -708,22 +746,31 @@ function viewDevelopers() {
     </div>
     <div class="card" style="margin-top:14px">
       <h3>API quickstart</h3><p class="sub">All endpoints use the same JSON conventions as the operator API</p>
-      <pre># 1. Register or sign in
+      <pre># 1. Register or sign in on Amanat
 curl -s -X POST http://127.0.0.1:8811/api/gateway/register \\
   -H 'content-type: application/json' \\
   -d '{"name":"Demo Store","phone":"+919900000002","role":"merchant"}'
 
-# 2. Connect a settlement identity (auto-adds the phone to the local sandbox registry)
-curl -s -X POST http://127.0.0.1:8811/api/gateway/connect \\
-  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
-  -d '{"provider":"SNSX_BANK","phone":"+919900000002"}'
+# 2. Register the SAME phone in the partner app (SNSX Bank / Nadi Pay)
+curl -s -X POST http://127.0.0.1:8811/api/partner/register \\
+  -H 'content-type: application/json' \\
+  -d '{"provider":"SNSX_BANK","phone":"+919900000002","holder_name":"Demo Store","pin":"1234"}'
 
-# 3. Create a payment link
+# 3. Amanat sees only phone-matched accounts. Request one.
+curl -s http://127.0.0.1:8811/api/gateway/available-accounts \\
+  -H "x-gateway-token: $TOKEN"
+curl -s -X POST http://127.0.0.1:8811/api/gateway/connection-requests \\
+  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
+  -d '{"external_id":"&lt;partner_account_id&gt;"}'
+
+# 4. Accept in the partner app, then create a link
+curl -s -X POST http://127.0.0.1:8811/api/partner/requests/&lt;request_id&gt;/accept \\
+  -H "x-partner-token: $PTOKEN"
 curl -s -X POST http://127.0.0.1:8811/api/gateway/links \\
   -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
   -d '{"amount_paise":49900,"product_name":"Starter Kit","settlement_provider":"SNSX_BANK"}'
 
-# 4. Verify any receipt publicly
+# 5. Verify any receipt publicly
 curl -s http://127.0.0.1:8811/api/gateway/payments/&lt;payment_id&gt;/verify</pre>
       <p class="muted" style="font-size:11px">Webhook signature: <code>sha256=HMAC_SHA256(secret, canonical_json(payload))</code>.</p>
     </div>`
@@ -735,11 +782,34 @@ curl -s http://127.0.0.1:8811/api/gateway/payments/&lt;payment_id&gt;/verify</pr
 function viewSettings() {
   const user = state.me.user
   const conns = state.me.connections.length ? state.me.connections.map((c) => `<div class="item">
-      <div class="top"><b>${esc(c.provider_label || c.provider)}</b> ${statePill('ACTIVE')} <span class="pill">${esc(c.source || 'SEED')}</span></div>
+      <div class="top"><b>${esc(c.provider_label || c.provider)}</b> ${statePill('ACCEPTED')} <span class="pill">${esc(c.source || 'PARTNER')}</span></div>
       <div class="meta">${esc(c.account_ref_masked)} · ${esc(c.holder_name)} · ${esc(c.phone_masked)}</div>
+      <div class="meta">Accepted ${dt(c.accepted_at)} · request ${esc(c.request_id || '—')}</div>
       <div class="acts"><button class="btn danger sm" data-disconnect="${esc(c.id)}">Disconnect</button></div>
-    </div>`).join('') : '<div class="empty">No identities connected</div>'
-  const demo = state.demo.map((d) => `<button class="btn ghost sm" data-use-demo="${esc(d.provider)}|${esc(d.phone)}">${esc(d.provider_label || d.provider)} ${esc(d.phone)}</button>`).join(' ')
+    </div>`).join('') : '<div class="empty">No accepted partner connection yet.</div>'
+  const available = state.available.length ? state.available.map((a) => {
+    const action = a.state === 'AVAILABLE'
+      ? `<button class="btn sm" data-request="${esc(a.id)}">Request connection</button>`
+      : a.state === 'REJECTED'
+        ? `<button class="btn sm" data-request="${esc(a.id)}">Request again</button>`
+        : a.state === 'PENDING'
+          ? `<span class="pill wait">Waiting for partner app</span>`
+          : a.state === 'CONNECTED'
+            ? `<span class="pill ok">Connected</span>`
+            : `<span class="pill bad">Blocked by an existing connection</span>`
+    return `<div class="item">
+      <div class="top"><b>${esc(a.provider_label)} · ${esc(a.account_ref_masked)}</b>${statePill(a.state)}</div>
+      <div class="meta">${esc(a.holder_name)} · registered phone ${esc(a.phone_masked)} · ${a.verified ? 'verified partner account' : 'unverified'}</div>
+      <div class="meta">${a.requested_at ? 'Requested ' + dt(a.requested_at) : 'Visible because its phone exactly matches your Amanat phone.'}${a.decision_reason ? ' · ' + esc(a.decision_reason) : ''}</div>
+      <div class="acts">${action}</div>
+    </div>`
+  }).join('') : '<div class="empty">No partner account is registered with your exact Amanat phone yet. Register the same phone in the <a href="/partner" target="_blank">partner app</a> first — Amanat will never invent or auto-add an account.</div>'
+  const requests = state.requests.length ? state.requests.map((r) => `<div class="item">
+      <div class="top"><b>${esc(r.provider_label)} · ${esc(r.account_ref_masked)}</b>${statePill(r.status)}</div>
+      <div class="meta">${esc(r.request_ref)} · requested ${dt(r.requested_at)}${r.decided_at ? ' · decided ' + dt(r.decided_at) : ''}</div>
+      ${r.decision_reason ? `<div class="meta">Reason: ${esc(r.decision_reason)}</div>` : ''}
+      ${r.status === 'PENDING' ? `<div class="acts"><button class="btn ghost sm" data-cancel-request="${esc(r.id)}">Cancel request</button></div>` : ''}
+    </div>`).join('') : '<div class="empty">No connection requests yet.</div>'
   return `<div class="grid cols-2">
     <div class="card">
       <h3>Profile</h3><p class="sub">Sandbox account</p>
@@ -752,28 +822,30 @@ function viewSettings() {
         <dt>Created</dt><dd>${dt(user.created_at)}</dd>
       </dl>
       <div class="divider"></div>
-      <h3>Connect settlement identity</h3>
-      <p class="sub">Any phone can be added to the local sandbox registry — the previous “identity not found” error is gone.</p>
-      <label>Provider</label>
-      <select id="connProvider"><option value="SNSX_BANK">SNSX Bank</option><option value="NADI_PAY">Nadi Pay</option></select>
-      <label>Phone</label><input id="connPhone" placeholder="+919900000002" />
-      <label>Holder name (optional)</label><input id="connHolder" placeholder="Name on the sandbox identity" />
-      <label><input type="checkbox" id="connAuto" checked style="width:auto" /> Add this phone to the local registry if missing (sandbox only)</label>
-      <button class="btn" id="connectBtn" style="width:100%;justify-content:center;margin-top:12px">Connect identity</button>
+      <h3>Phone matching rule</h3>
+      <p class="sub">Only partner accounts whose registered phone exactly equals <code>${esc(user.phone_masked)}</code> are visible. There is no phone field here on purpose: you cannot type a number, add a demo identity, or auto-provision an account.</p>
+      <div class="row" style="margin-top:10px">
+        <a class="btn soft" href="/partner" target="_blank">Open partner app</a>
+        <button class="btn ghost" id="refreshConnections">Re-check matching accounts</button>
+      </div>
       <div class="divider"></div>
-      <div class="muted" style="font-size:11px;margin-bottom:6px">Quick demo identities</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${demo}</div>
+      <h3>Accepted connections</h3><p class="sub">Used for settlement and payer eligibility</p>
+      <div class="list">${conns}</div>
     </div>
     <div class="card">
-      <h3>Connected identities</h3><p class="sub">Used for settlement and payer eligibility</p>
-      <div class="list">${conns}</div>
+      <h3>Matching partner accounts</h3><p class="sub">Found by phone, never entered manually</p>
+      <div class="list">${available}</div>
       <div class="divider"></div>
+      <h3>Request history</h3><p class="sub">Acceptance and rejection happen in the partner app</p>
+      <div class="list">${requests}</div>
+    </div>
+    <div class="card" style="grid-column:1/-1">
       <h3>Sandbox boundaries</h3>
       <ul class="muted" style="font-size:12px;padding-left:18px;line-height:1.8">
         <li>No real money, live UPI, bank API or escrow.</li>
-        <li>SNSX/Nadi identities are matched in a local registry only.</li>
-        <li>No external app is contacted; events are queued locally.</li>
-        <li>No RBI/NPCI approval or “free UPI” claim.</li>
+        <li>Partner accounts are local registrations in the SNSX/Nadi bridge, matched strictly by phone.</li>
+        <li>No external app is contacted; partner events are queued locally.</li>
+        <li>No RBI/NPCI approval and no zero-fee UPI claim. Public fee wording is “0% Amanat platform fee on UPI”.</li>
       </ul>
     </div>
   </div>`
@@ -844,10 +916,19 @@ function bind(view) {
       if (box) box.innerHTML = `<div class="divider"></div><h3>Deliveries</h3>${rows.length ? `<pre>${esc(JSON.stringify(rows, null, 2))}</pre>` : '<div class="empty">No deliveries yet</div>'}`
     } catch (e) { toast(e.message, 'error') }
   })
-  document.querySelectorAll('[data-use-demo]').forEach((b) => b.onclick = () => {
-    const [provider, phone] = b.dataset.useDemo.split('|')
-    $('connProvider').value = provider; $('connPhone').value = phone
-    toast('Demo identity selected — click Connect')
+  document.querySelectorAll('[data-request]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Send a connection request to this partner account? The partner app must accept it.')) return
+    try {
+      await api('/api/gateway/connection-requests', { method: 'POST', body: JSON.stringify({ external_id: b.dataset.request }) })
+      toast('Request sent — waiting for the partner app'); await reload()
+    } catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-cancel-request]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Cancel this pending connection request?')) return
+    try {
+      await api('/api/gateway/connection-requests/' + b.dataset.cancelRequest + '/cancel', { method: 'POST', body: '{}' })
+      toast('Request cancelled'); await reload()
+    } catch (e) { toast(e.message, 'error') }
   })
 
   if (view === 'links') bindLinks()
@@ -978,17 +1059,9 @@ function bindDevelopers() {
 }
 
 function bindSettings() {
-  const btn = $('connectBtn')
-  if (btn) btn.onclick = async () => {
-    try {
-      const result = await api('/api/gateway/connect', { method: 'POST', body: JSON.stringify({
-        provider: $('connProvider').value,
-        phone: $('connPhone').value,
-        holder_name: $('connHolder').value || undefined,
-        auto_provision: $('connAuto').checked,
-      }) })
-      toast(result.already_connected ? 'Already connected' : 'Identity connected'); await reload()
-    } catch (e) { toast(e.message, 'error') }
+  const refresh = $('refreshConnections')
+  if (refresh) refresh.onclick = async () => {
+    try { await reload(); toast('Matching accounts refreshed') } catch (e) { toast(e.message, 'error') }
   }
 }
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SNSX Fin System · Amanat Pay Gateway</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d192b'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='18' font-weight='700' fill='%233fe0b0' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E" />
-<meta name="description" content="A closed-loop sandbox payment gateway for SNSX Bank and Nadi Pay identities. Payment links, hosted checkout, payouts, analytics and developer tools." />
+<meta name="description" content="A closed-loop sandbox payment gateway with strict phone-matched SNSX Bank and Nadi Pay partner connections, partner-app approval, payment links, payouts and an operator console." />
 <style>
   :root { color-scheme:dark; --bg:#060d18; --panel:#0d1728; --line:#1f3350; --text:#edf4ff; --muted:#93a8c6;
     --mint:#3fe0b0; --mint2:#19b98d; --gold:#ffcc66; --blue:#5aa8ff }
@@ -79,6 +79,7 @@
       <a href="#product">Product</a>
       <a href="#developers">Developers</a>
       <a href="#pricing">Pricing</a>
+      <a href="/partner">Partner app</a>
       <a href="/admin">Operator</a>
     </div>
     <a class="btn primary" href="/gateway">Open dashboard</a>
@@ -87,14 +88,14 @@
 
 <div class="wrap hero">
   <div>
-    <div class="eyebrow">Closed-loop SNSX / Nadi payment stack</div>
+    <div class="eyebrow">Phone-matched SNSX / Nadi payment stack</div>
     <h1>Accept payments.<br/><em>Keep full control.</em></h1>
-    <p class="lead">A complete sandbox gateway for SNSX Bank and Nadi Pay identities: payment links, hosted checkout, products, customers, payouts, analytics and developer tooling — with signed receipts and a 0% Amanat platform fee on UPI-shaped payments.</p>
+    <p class="lead">A closed-loop sandbox gateway where an Amanat merchant can only see SNSX Bank / Nadi Pay accounts registered with the same phone — and can only use one after the partner app accepts the connection. Payment links, hosted checkout, payouts, analytics and an operator console, with 0% Amanat platform fee on UPI.</p>
     <div class="hero-actions">
-      <a class="btn primary" href="/gateway">Create free sandbox account</a>
-      <a class="btn ghost" href="/pay/demo">See a checkout</a>
+      <a class="btn primary" href="/gateway">Create sandbox account</a>
+      <a class="btn ghost" href="/partner">Open partner app</a>
     </div>
-    <div class="micro">No real money · No live bank API · No RBI/NPCI approval claim</div>
+    <div class="micro">No phone entry · No demo accounts · No auto-provisioning · No real money · No live bank API</div>
   </div>
   <div class="mock" aria-hidden="true">
     <div class="mock-top"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="mock-title">SNSX Fin System · Dashboard</span></div>
@@ -117,12 +118,12 @@
       <p>Built as a real gateway product surface — not a single form. Every feature works end-to-end in the sandbox.</p>
     </div>
     <div class="features">
-      <div class="feature"><div class="ic">↗</div><h3>Payment links</h3><p>Fixed-amount links with product name, description, optional photo, expiry and rules like single-use or provider-locked payers.</p></div>
-      <div class="feature"><div class="ic">▣</div><h3>Hosted checkout</h3><p>A branded payment page with order summary, identity selection, success state and a publicly verifiable receipt.</p></div>
-      <div class="feature"><div class="ic">◎</div><h3>Identity connections</h3><p>Connect any phone to the local SNSX Bank or Nadi Pay sandbox registry. No external app is contacted.</p></div>
-      <div class="feature"><div class="ic">⇩</div><h3>Payouts</h3><p>Move sandbox balance to a connected settlement identity and track every payout with a signed rail reference.</p></div>
+      <div class="feature"><div class="ic">↗</div><h3>Payment links</h3><p>Fixed-amount links bound to an accepted settlement account, with product name, description, optional photo, expiry and rules like single-use or provider-locked payers.</p></div>
+      <div class="feature"><div class="ic">▣</div><h3>Hosted checkout</h3><p>A branded payment page that lists only phone-matched partner accounts and requires an accepted connection before any debit.</p></div>
+      <div class="feature"><div class="ic">◎</div><h3>Partner approval</h3><p>A request goes to the matching SNSX Bank / Nadi Pay account. Only acceptance creates a usable connection; rejection stays visible in payouts.</p></div>
+      <div class="feature"><div class="ic">⇩</div><h3>Payouts</h3><p>Move sandbox balance only to an accepted partner connection and see the same payout in the partner app.</p></div>
       <div class="feature"><div class="ic">▤</div><h3>Analytics &amp; reports</h3><p>Daily collections, success rate, average ticket, provider split, top links and CSV transaction exports.</p></div>
-      <div class="feature"><div class="ic">⌘</div><h3>Developer tools</h3><p>Test API keys, webhook endpoints, HMAC-SHA256 signatures, delivery simulation and documented endpoints.</p></div>
+      <div class="feature"><div class="ic">⌘</div><h3>Operator console</h3><p>User details, activities, matching accounts, connection requests, payments, settlements, payouts, balances and controls in one rebuilt console.</p></div>
     </div>
   </div>
 </section>
@@ -131,9 +132,9 @@
   <div class="wrap">
     <div class="section-head"><h2>From signup to first payment in minutes</h2><p>The same journey a real merchant would follow, with sandbox safety at every step.</p></div>
     <div class="steps">
-      <div class="step"><b>1. Register</b><span>Create a merchant account and receive sandbox credits instantly.</span></div>
-      <div class="step"><b>2. Connect</b><span>Link a phone to SNSX Bank or Nadi Pay in the local registry and choose it for settlement.</span></div>
-      <div class="step"><b>3. Get paid</b><span>Create a link or product, share the checkout, and watch settlements, receipts and analytics update.</span></div>
+      <div class="step"><b>1. Register</b><span>Create an Amanat account with a real phone. Register the same phone inside the SNSX Bank / Nadi Pay partner app.</span></div>
+      <div class="step"><b>2. Request &amp; approve</b><span>Amanat shows only phone-matched partner accounts. Request one; the partner app accepts or rejects it.</span></div>
+      <div class="step"><b>3. Get paid</b><span>Create a link against the accepted account, share checkout, and see collections, payouts and receipts on both sides.</span></div>
     </div>
   </div>
 </section>
@@ -143,11 +144,11 @@
     <div class="band">
       <div>
         <h2>0% Amanat platform fee on UPI</h2>
-        <p>Partner/rail MDR is disclosed separately when a live integration exists. No “free UPI” claim.</p>
+        <p>Partner/rail MDR is disclosed separately when a live integration exists. No zero-fee UPI claim.</p>
       </div>
       <a class="btn primary" href="/gateway">Start in sandbox</a>
     </div>
-    <p class="warn" style="margin-top:16px">This is a closed-loop sandbox. It does not move real money, connect to a live bank, or claim RBI/NPCI approval. SNSX Bank and Nadi Pay identities are matched in a local registry only.</p>
+    <p class="warn" style="margin-top:16px">This is a closed-loop sandbox. It does not move real money, connect to a live bank, or claim RBI/NPCI approval. SNSX Bank and Nadi Pay partner accounts are local registrations in a bridge, matched strictly by phone, and connections exist only after partner-app acceptance.</p>
   </div>
 </section>
 
@@ -157,6 +158,7 @@
     <span class="badge">SANDBOX</span>
     <div class="spacer"></div>
     <a href="/gateway">Dashboard</a>
+    <a href="/partner">Partner app</a>
     <a href="/admin">Operator console</a>
     <a href="/health">Health</a>
     <span>© 2026 Satya Narayan Sahu. All rights reserved. No license granted.</span>

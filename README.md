@@ -1,4 +1,4 @@
-# Amanat — new independent project workspace
+# SNSX Fin System · Amanat Pay Gateway
 
 **Working title:** Amanat (अमानत — "that which is entrusted")
 **Tagline:** **Pay with rules, not just a tap.**
@@ -15,46 +15,91 @@ This folder is a **completely separate** project workspace. It is a sibling of
   own private Git repository.
 - Nothing in this folder is deployed until separately and explicitly authorised.
 
-## Status: complete sandbox/reference implementation
+## Status: strict identity, partner-approved closed-loop sandbox
 
-The written specification and a **complete working sandbox/reference system**
-now exist in `src/`, `tests/` and `public/`: mandates, child mandates,
-attestations, escrow, receipts, selective disclosure, UPI Autopay eMandates,
-signed partner webhooks, disputes/arbitration, signed reconciliation, DPDP
-consent/rights flows, hash-chained audits, an operator console and an emergency
-kill switch. It also includes the **SNSX Fin System · Amanat Pay Gateway** as a
-full Razorpay-style sandbox product:
+The repository contains a complete working sandbox/reference system in `src/`,
+`tests/` and `public/`: signed mandates, child mandates, attestations, escrow,
+receipts, selective disclosure, UPI Autopay eMandates, signed partner webhooks,
+disputes/arbitration, signed reconciliation, DPDP consent/rights flows,
+hash-chained audits, an operator console and an emergency kill switch.
 
-- a public landing page at `/`,
-- a merchant dashboard at `/gateway` (overview, transactions, payment links,
-  products, customers, payouts, reports/CSV, developers and settings),
-- a hosted checkout at `/pay/:slug` with inline sign-in/signup, identity
-  connection and a signed receipt, and
-- an operator console at `/admin`.
+On top of that, **SNSX Fin System · Amanat Pay Gateway** is a rebuilt
+Razorpay-style sandbox product with four surfaces:
 
-The gateway covers self-registration, sandbox wallets, a local SNSX Bank / Nadi
-Pay identity registry, payment links with optional photos and rules, products,
-customers, sandbox payouts, test API keys, simulated HMAC-signed webhooks,
-filtered payments, CSV exports, refunds, public link/receipt verification and a
-local partner-app event outbox. **Any phone can be added to the local sandbox
-registry**, fixing the earlier "no active sandbox identity for that phone"
-failure. `npm test` passes **26/26**.
+| Surface | Path | Purpose |
+| --- | --- | --- |
+| Public site | `/` | Positioning, fee wording, sandbox boundaries |
+| Merchant dashboard | `/gateway` | Overview, transactions, links, products, customers, payouts, reports, developers, settings |
+| Partner app bridge | `/partner` | SNSX Bank / Nadi Pay side: registration, login, approval queue, linked accounts, collections, payouts, balance |
+| Hosted checkout | `/pay/:slug` | Strict phone-matched account selection, approval flow and signed receipt |
+| Operator console | `/admin` | Full record management, user detail, activities, connections, balances, tracking and safe controls |
 
-Open the landing page at <http://127.0.0.1:8811/>, the merchant dashboard at
-<http://127.0.0.1:8811/gateway> and the operator console at
+### Strict identity rule
+
+A merchant — or any Amanat user, including a customer paying a link — can only
+see and connect partner accounts whose **registered phone exactly equals their
+Amanat phone**. The rules are enforced server-side:
+
+1. A partner account must exist in the local SNSX Bank / Nadi Pay registry
+   (`source: 'PARTNER'`, scrypt-hashed 4–8 digit PIN).
+2. `GET /api/gateway/available-accounts` returns only exact-phone matches.
+3. There is no phone-entry field, no demo accounts and no auto-provisioning.
+   Legacy `/api/gateway/connect` and `/identities/provision` return HTTP `410`.
+4. The user selects a visible matching account and creates a request.
+5. The partner app must **accept** the request. Only acceptance creates an
+   `ACTIVE` connection; rejection is final for that request and can be retried.
+6. At most one accepted or pending connection exists per provider per user.
+7. Payments require an accepted payer connection and an accepted merchant
+   settlement connection. Payouts go only to accepted connections.
+8. Accepted, pending, rejected and cancelled states are visible in the merchant
+   dashboard, the partner app, and the operator console.
+
+A one-time migration (`gateway_strict_identity_v1`) archives legacy `SEED` and
+`SELF_DECLARED` identities, disconnects their connections and cancels their
+pending requests. New databases start with an empty partner registry: the
+partner app must register an account before an Amanat user can see it.
+
+### Verify
+
+```bash
+npm test                              # 35/35 passing
+./node_modules/.bin/tsc --noEmit      # type-check clean
+```
+
+A live HTTP end-to-end script additionally checks the whole lifecycle against a
+running server and passes **38/38** checks. The evidence covers strict
+invisibility/mismatch, request → accept, link creation, payment blocked before
+approval, settled payment with both connection IDs, receipt verification,
+idempotent replay, partner collections/balance/payouts, dashboard payout
+visibility, admin overview/user detail/balances/activity and the absence of a
+forge-acceptance action.
+
+Open the running sandbox at <http://127.0.0.1:8811/>, the merchant dashboard at
+<http://127.0.0.1:8811/gateway>, the partner app at
+<http://127.0.0.1:8811/partner> and the operator console at
 <http://127.0.0.1:8811/admin>.
 
-It is still deliberately:
+### Honest boundary
+
+This is deliberately:
 
 - **sandbox-only — no real money, no real UPI, no bank connection**,
-- **closed-loop — SNSX/Nadi identities are stored in a local registry; every phone is a self-declared sandbox identity, not bank verification, and no external app or API is contacted**,
-- **a private GitHub repository (`origin`), not a deployment**,
+- **closed-loop — SNSX/Nadi partner accounts are local registrations in a bridge, not bank verification, and no external app or API is contacted**,
+- **a private GitHub repository, not a deployment**,
 - **no Docker container, hosted address or production keys**,
 - **no real-money, PSP or regulatory integration**.
 
-See [`SYSTEM_STATUS.md`](SYSTEM_STATUS.md) for the exact completeness boundary
-and [`RUNBOOK.md`](RUNBOOK.md) to run it. Real money moves only after legal
-review, regulated partners and required approvals.
+The partner app is a functional partner-side surface for the sandbox. It is not
+a claim that the real SNSX Bank or Nadi Pay apps have been integrated; that
+requires partner APIs, contracts, credentials, regulatory status and security
+approvals.
+
+Public fee wording is **“0% Amanat platform fee on UPI”**. This repository makes
+no zero-fee UPI claim, no RBI/NPCI approval claim and no live-settlement claim.
+
+See [`SYSTEM_STATUS.md`](SYSTEM_STATUS.md) for the exact completeness boundary,
+[`API.md`](API.md) for the endpoint surface and [`RUNBOOK.md`](RUNBOOK.md) to run,
+test and demo the sandbox.
 
 ## Specification index
 
@@ -73,11 +118,12 @@ review, regulated partners and required approvals.
 
 ## One-sentence description
 
-**Amanat Zero** charges 0% Amanat platform fee on UPI payments and monetises the
-rules engine as SaaS to platforms. Underneath it, Amanat replaces the one-shot
-transaction with a **signed, revocable, condition-aware Mandate**: funds are
-committed with a regulated escrow partner and released only on verifiable
-attestations, while AI agents spend only through hard-capped child mandates and
-users own portable, verifiable receipts with selective disclosure.
+**SNSX Fin System · Amanat Pay Gateway** charges 0% Amanat platform fee on UPI
+payments and monetises the rules engine as SaaS to platforms. Underneath it,
+Amanat replaces the one-shot transaction with a **signed, revocable,
+condition-aware Mandate**: funds are committed with a regulated escrow partner
+and released only on verifiable attestations, while AI agents spend only through
+hard-capped child mandates and users own portable, verifiable receipts with
+selective disclosure.
 
 Copyright © 2026 Satya Narayan Sahu. All rights reserved. No license granted.

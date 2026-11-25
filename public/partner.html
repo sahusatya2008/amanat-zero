@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SNSX Fin System · Partner App — Amanat Pay Gateway</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d192b'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='18' font-weight='700' fill='%233fe0b0' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E" />
+<style>
+  :root { color-scheme:dark; --bg:#07101c; --panel:#0d192b; --panel2:#101f36; --line:#1e3552;
+    --text:#eaf2ff; --muted:#8fa6c6; --mint:#3fe0b0; --mint2:#17b98b; --gold:#ffcc66; --red:#ff7b8a; --blue:#63a9ff }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; min-height:100vh }
+  a { color:var(--mint); text-decoration:none }
+  button { font:inherit; cursor:pointer }
+  input,select { width:100%; background:#081222; border:1px solid var(--line); color:var(--text); border-radius:10px; padding:10px 12px; outline:none }
+  input:focus,select:focus { border-color:var(--mint2) }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 22px;
+    border-bottom:1px solid var(--line); background:rgba(7,16,28,.92); position:sticky; top:0; z-index:10; backdrop-filter:blur(8px) }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.2px }
+  .mark { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#17b98b,#0d6f8c);
+    display:grid; place-items:center; color:#04121a; font-weight:900 }
+  .brand small { display:block; color:var(--muted); font-weight:500; font-size:11px; letter-spacing:.4px }
+  .top nav { display:flex; gap:6px; flex-wrap:wrap }
+  .top nav button { background:transparent; border:1px solid transparent; color:var(--muted); padding:7px 11px; border-radius:9px }
+  .top nav button.on { color:var(--text); background:var(--panel); border-color:var(--line) }
+  .wrap { max-width:1180px; margin:0 auto; padding:22px }
+  .hero { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px }
+  h1 { font-size:23px; margin:0 }
+  h2 { font-size:17px; margin:0 0 10px }
+  h3 { font-size:13px; margin:0 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.7px }
+  p { margin:0 0 10px }
+  .muted { color:var(--muted) }
+  .tiny { font-size:12px }
+  .grid { display:grid; gap:14px }
+  .g2 { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .g3 { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .g4 { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  @media (max-width:860px) { .g2,.g3,.g4 { grid-template-columns:1fr } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px }
+  .stat { background:linear-gradient(160deg,var(--panel2),var(--panel)); border:1px solid var(--line); border-radius:16px; padding:15px }
+  .stat b { display:block; font-size:22px; margin-top:5px; letter-spacing:.2px }
+  .stat span { color:var(--muted); font-size:12px }
+  .pill { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:2px 9px; font-size:11px;
+    border:1px solid var(--line); color:var(--muted); white-space:nowrap }
+  .pill.ok { color:var(--mint); border-color:#1c5c4a; background:#0b2a24 }
+  .pill.wait { color:var(--gold); border-color:#5c4a1c; background:#2a240b }
+  .pill.bad { color:var(--red); border-color:#5c1c28; background:#2a0b11 }
+  .pill.info { color:var(--blue); border-color:#1c3c5c; background:#0b1c2a }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; border:1px solid var(--line);
+    background:var(--panel2); color:var(--text); border-radius:10px; padding:9px 13px; font-weight:600 }
+  .btn:hover { border-color:#2c4a70 }
+  .btn.primary { background:linear-gradient(135deg,#19c797,#0f8f75); border-color:#19c797; color:#04140f }
+  .btn.danger { background:#2a0b11; border-color:#5c1c28; color:var(--red) }
+  .btn.ghost { background:transparent }
+  .btn.sm { padding:5px 9px; font-size:12px; border-radius:8px }
+  .btn:disabled { opacity:.45; cursor:not-allowed }
+  .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+  .between { justify-content:space-between }
+  .list { display:flex; flex-direction:column; gap:10px }
+  .item { border:1px solid var(--line); background:var(--panel2); border-radius:12px; padding:12px }
+  .item .head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px }
+  table { width:100%; border-collapse:collapse }
+  th,td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px }
+  th { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.6px }
+  tr:last-child td { border-bottom:none }
+  .empty { border:1px dashed var(--line); border-radius:12px; padding:18px; color:var(--muted); text-align:center }
+  .banner { border:1px solid #5c4a1c; background:#211d0b; color:#ffe1a0; border-radius:12px; padding:11px 13px; margin-bottom:14px; font-size:13px }
+  .err { border:1px solid #5c1c28; background:#2a0b11; color:#ffc2ca; border-radius:10px; padding:9px 11px; margin-bottom:10px; font-size:13px; display:none }
+  .okmsg { border:1px solid #1c5c4a; background:#0b2a24; color:#b6ffe9; border-radius:10px; padding:9px 11px; margin-bottom:10px; font-size:13px; display:none }
+  .field { margin-bottom:10px }
+  .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px }
+  .tabs button { background:transparent; border:1px solid var(--line); color:var(--muted); padding:6px 10px; border-radius:999px; font-size:12px }
+  .tabs button.on { color:#04140f; background:var(--mint); border-color:var(--mint) }
+  .hidden { display:none !important }
+  .auth { max-width:880px; margin:40px auto; padding:0 20px }
+  .auth .card { padding:20px }
+  .divider { height:1px; background:var(--line); margin:14px 0 }
+  .kv { display:grid; grid-template-columns:150px 1fr; gap:6px 12px; font-size:13px }
+  .kv span:nth-child(odd) { color:var(--muted) }
+  .toast { position:fixed; right:18px; bottom:18px; background:#0f2a24; border:1px solid #1c5c4a; color:#c9ffef;
+    padding:10px 14px; border-radius:10px; opacity:0; transform:translateY(8px); transition:.2s; pointer-events:none; z-index:50 }
+  .toast.show { opacity:1; transform:none }
+  .toast.bad { background:#2a0b11; border-color:#5c1c28; color:#ffd0d6 }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="mark">P</div>
+    <div>SNSX Fin System · Partner App<small id="acctLabel">SNSX Bank / Nadi Pay account side</small></div>
+  </div>
+  <nav id="nav" class="hidden">
+    <button data-view="dashboard" class="on">Overview</button>
+    <button data-view="requests">Requests</button>
+    <button data-view="accounts">Amanat accounts</button>
+    <button data-view="transactions">Transactions</button>
+    <button id="logoutBtn" class="ghost">Log out</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="banner">
+    Partner-side local bridge. In production, these requests and balances live inside the SNSX Bank / Nadi Pay app through
+    authenticated partner APIs. This page is a functional local stand-in — no real bank API, no real money, no external app contact.
+  </div>
+
+  <section id="authView" class="auth">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Register partner account</h2>
+        <p class="muted tiny">Create the SNSX Bank / Nadi Pay account that an Amanat user can only see when the registered phone matches exactly.</p>
+        <div id="regErr" class="err"></div>
+        <div class="field"><label>Provider</label>
+          <select id="regProvider"><option value="SNSX_BANK">SNSX Bank</option><option value="NADI_PAY">Nadi Pay</option></select>
+        </div>
+        <div class="field"><label>Registered phone</label><input id="regPhone" placeholder="+919900000001" autocomplete="tel" /></div>
+        <div class="field"><label>Account holder name</label><input id="regName" placeholder="Account holder" /></div>
+        <div class="field"><label>Account reference (optional)</label><input id="regRef" placeholder="SNSX-SB-ABC123" /></div>
+        <div class="field"><label>App PIN (4–8 digits)</label><input id="regPin" type="password" inputmode="numeric" placeholder="••••" /></div>
+        <button class="btn primary" id="registerBtn" style="width:100%">Create partner account</button>
+        <p class="muted tiny" style="margin-top:10px">Registration is local. It does not contact a bank, create a real account, or move money.</p>
+      </div>
+      <div class="card">
+        <h2>Log in to partner app</h2>
+        <p class="muted tiny">Approve or reject Amanat connection requests, and see collections, payouts and linked Amanat accounts.</p>
+        <div id="loginErr" class="err"></div>
+        <div class="field"><label>Provider</label>
+          <select id="loginProvider"><option value="SNSX_BANK">SNSX Bank</option><option value="NADI_PAY">Nadi Pay</option></select>
+        </div>
+        <div class="field"><label>Registered phone</label><input id="loginPhone" placeholder="+919900000001" autocomplete="tel" /></div>
+        <div class="field"><label>App PIN</label><input id="loginPin" type="password" inputmode="numeric" placeholder="••••" /></div>
+        <button class="btn primary" id="loginBtn" style="width:100%">Open partner app</button>
+        <div class="divider"></div>
+        <p class="muted tiny">Merchant side: <a href="/gateway">Amanat merchant dashboard</a>. Operator side: <a href="/admin">console</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="appView" class="hidden">
+    <div class="hero">
+      <div>
+        <h1 id="viewTitle">Partner overview</h1>
+        <p class="muted tiny" id="viewSub">Account status and Amanat activity</p>
+      </div>
+      <div class="row">
+        <span class="pill ok" id="acctPill">ACTIVE</span>
+        <button class="btn sm ghost" id="refreshBtn">Refresh</button>
+      </div>
+    </div>
+
+    <div id="flash" class="okmsg"></div>
+    <div id="appErr" class="err"></div>
+
+    <div id="view-dashboard">
+      <div class="grid g4" style="margin-bottom:14px">
+        <div class="stat"><span>Partner account balance</span><b id="statBalance">—</b><span class="tiny">payouts credited here</span></div>
+        <div class="stat"><span>Pending with Amanat</span><b id="statPendingAmanat">—</b><span class="tiny">merchant wallet balances</span></div>
+        <div class="stat"><span>Collected through Amanat</span><b id="statCollected">—</b><span class="tiny">gross collections</span></div>
+        <div class="stat"><span>Payouts received</span><b id="statPayouts">—</b><span class="tiny">processed payouts</span></div>
+      </div>
+      <div class="grid g2">
+        <div class="card">
+          <h2>Partner account</h2>
+          <div class="kv" id="accountKv"></div>
+        </div>
+        <div class="card">
+          <h2>Pending connection requests</h2>
+          <div id="pendingList" class="list"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div class="row between" style="margin-bottom:10px">
+          <h2 style="margin:0">Linked Amanat accounts</h2>
+          <button class="btn sm ghost" data-goto="accounts">View all</button>
+        </div>
+        <div id="linkedPreview" class="list"></div>
+      </div>
+    </div>
+
+    <div id="view-requests" class="hidden">
+      <div class="card">
+        <h2>Pending approval</h2>
+        <p class="muted tiny">Accepting creates the connection the merchant can use for payouts and collections. Rejecting is final for that request.</p>
+        <div id="pendingList2" class="list"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>Decision history</h2>
+        <div id="historyList" class="list"></div>
+      </div>
+    </div>
+
+    <div id="view-accounts" class="hidden">
+      <div class="card">
+        <h2>Linked Amanat accounts</h2>
+        <p class="muted tiny">These Amanat users registered with the same phone as this partner account and were accepted here.</p>
+        <div id="accountsList" class="list"></div>
+      </div>
+    </div>
+
+    <div id="view-transactions" class="hidden">
+      <div class="card">
+        <div class="row between" style="margin-bottom:10px">
+          <h2 style="margin:0">Collections and payouts</h2>
+          <div class="tabs" style="margin:0">
+            <button data-filter="ALL" class="on">All</button>
+            <button data-filter="COLLECTION">Collections</button>
+            <button data-filter="PAYOUT">Payouts</button>
+          </div>
+        </div>
+        <div id="txList" class="list"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const money = (paise) => '₹' + (Number(paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const when = (ts) => ts ? new Date(ts).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+const providerLabel = (p) => p === 'SNSX_BANK' ? 'SNSX Bank' : p === 'NADI_PAY' ? 'Nadi Pay' : p
+const statusPill = (s) => {
+  const cls = s === 'ACCEPTED' || s === 'SETTLED' || s === 'PROCESSED' || s === 'ACTIVE' ? 'ok'
+    : s === 'PENDING' || s === 'QUEUED' ? 'wait'
+    : s === 'REJECTED' || s === 'CANCELLED' || s === 'REFUNDED' || s === 'ARCHIVED' ? 'bad' : 'info'
+  return `<span class="pill ${cls}">${esc(s)}</span>`
+}
+const TOKEN_KEY = 'amanat_partner_token'
+let state = { token: localStorage.getItem(TOKEN_KEY) || '', me: null, view: 'dashboard', filter: 'ALL' }
+
+function toast(message, bad = false) {
+  const el = $('toast')
+  el.textContent = message
+  el.className = 'toast show' + (bad ? ' bad' : '')
+  clearTimeout(toast._t)
+  toast._t = setTimeout(() => { el.className = 'toast' }, 2800)
+}
+function showError(el, message) {
+  const node = $(el)
+  node.textContent = message || ''
+  node.style.display = message ? 'block' : 'none'
+}
+function flash(message) {
+  const el = $('flash')
+  el.textContent = message
+  el.style.display = message ? 'block' : 'none'
+  if (message) setTimeout(() => { el.style.display = 'none' }, 4200)
+}
+
+async function api(path, options = {}) {
+  const headers = { 'content-type': 'application/json', ...(options.headers || {}) }
+  if (state.token) headers['x-partner-token'] = state.token
+  const res = await fetch(path, { method: options.method || 'GET', headers, body: options.body ? JSON.stringify(options.body) : undefined })
+  let data = null
+  try { data = await res.json() } catch { data = null }
+  if (!res.ok) throw new Error(data?.error?.message || data?.message || `Request failed (${res.status})`)
+  return data
+}
+
+function setSession(token, me) {
+  state.token = token
+  state.me = me
+  localStorage.setItem(TOKEN_KEY, token)
+  render()
+}
+function clearSession() {
+  state.token = ''
+  state.me = null
+  localStorage.removeItem(TOKEN_KEY)
+  render()
+}
+
+async function loadMe(silent = false) {
+  if (!state.token) return render()
+  try {
+    state.me = await api('/api/partner/me')
+    if (!silent) render()
+  } catch (error) {
+    if (!silent) toast(error.message, true)
+    if (/401|invalid|inactive|token/i.test(error.message)) clearSession()
+  }
+}
+
+async function register() {
+  showError('regErr', '')
+  try {
+    const body = {
+      provider: $('regProvider').value,
+      phone: $('regPhone').value,
+      holder_name: $('regName').value,
+      account_ref: $('regRef').value || undefined,
+      pin: $('regPin').value,
+    }
+    const data = await api('/api/partner/register', { method: 'POST', body })
+    setSession(data.token, data.account)
+    state.me = await api('/api/partner/me')
+    toast('Partner account created')
+    render()
+  } catch (error) { showError('regErr', error.message) }
+}
+
+async function login() {
+  showError('loginErr', '')
+  try {
+    const body = { provider: $('loginProvider').value, phone: $('loginPhone').value, pin: $('loginPin').value }
+    const data = await api('/api/partner/login', { method: 'POST', body })
+    setSession(data.token, data.account)
+    state.me = await api('/api/partner/me')
+    toast('Partner app unlocked')
+    render()
+  } catch (error) { showError('loginErr', error.message) }
+}
+
+async function decide(requestId, action) {
+  try {
+    const body = action === 'reject' ? { reason: 'rejected in partner app' } : {}
+    await api(`/api/partner/requests/${requestId}/${action}`, { method: 'POST', body })
+    await loadMe(true)
+    render()
+    flash(action === 'accept' ? 'Connection accepted. The Amanat account can now use this partner account.' : 'Request rejected.')
+    toast(action === 'accept' ? 'Request accepted' : 'Request rejected')
+  } catch (error) { toast(error.message, true) }
+}
+
+function requestCard(row, withActions) {
+  return `<div class="item">
+    <div class="head">
+      <div>
+        <b>${esc(row.business_name || row.user_name || 'Amanat account')}</b>
+        <div class="muted tiny">${esc(row.user_name || '')} · phone ${esc(row.user_phone_masked || '—')}</div>
+      </div>
+      <div class="row">${statusPill(row.status)}<span class="tiny muted">${when(row.requested_at)}</span></div>
+    </div>
+    <div class="tiny muted" style="margin-top:8px">
+      Request ${esc(row.request_ref)} · ${esc(providerLabel(row.provider))} account ${esc(row.account_ref_masked)}
+    </div>
+    ${row.note ? `<div class="tiny" style="margin-top:6px">“${esc(row.note)}”</div>` : ''}
+    ${withActions ? `<div class="row" style="margin-top:10px">
+      <button class="btn primary sm" data-accept="${esc(row.id)}">Accept connection</button>
+      <button class="btn danger sm" data-reject="${esc(row.id)}">Reject</button>
+    </div>` : ''}
+  </div>`
+}
+
+function accountCard(row) {
+  return `<div class="item">
+    <div class="head">
+      <div><b>${esc(row.business_name || row.name)}</b>
+        <div class="muted tiny">${esc(row.name)} · ${esc(row.phone_masked)} · ${esc(row.role)}</div>
+      </div>
+      <div class="row">${statusPill('ACCEPTED')}<span class="tiny muted">${when(row.accepted_at)}</span></div>
+    </div>
+    <div class="row between" style="margin-top:9px">
+      <span class="tiny muted">Amanat wallet balance</span><b>${money(row.wallet_balance_paise)}</b>
+    </div>
+    <div class="tiny muted" style="margin-top:4px">Connection ${esc(row.connection_id)} · KYC ${esc(row.kyc_state || '—')}</div>
+  </div>`
+}
+
+function render() {
+  const authed = Boolean(state.token && state.me)
+  $('authView').classList.toggle('hidden', authed)
+  $('appView').classList.toggle('hidden', !authed)
+  $('nav').classList.toggle('hidden', !authed)
+  if (!authed) {
+    $('acctLabel').textContent = 'SNSX Bank / Nadi Pay account side'
+    return
+  }
+  const me = state.me
+  const account = me.account || {}
+  const stats = me.stats || {}
+  $('acctLabel').textContent = `${providerLabel(account.provider)} · ${account.account_ref || ''}`
+  $('acctPill').textContent = account.state || 'ACTIVE'
+  $('statBalance').textContent = money(stats.account_balance_paise)
+  $('statPendingAmanat').textContent = money(stats.pending_with_amanat_paise)
+  $('statCollected').textContent = money(stats.gross_collected_paise)
+  $('statPayouts').textContent = money(stats.payouts_paise)
+  $('accountKv').innerHTML = `
+    <span>Provider</span><span>${esc(providerLabel(account.provider))}</span>
+    <span>Account reference</span><span class="mono">${esc(account.account_ref)}</span>
+    <span>Holder</span><span>${esc(account.holder_name)}</span>
+    <span>Registered phone</span><span class="mono">${esc(account.phone_masked)}</span>
+    <span>Registered</span><span>${when(account.registered_at)}</span>
+    <span>Linked Amanat accounts</span><span>${stats.linked_merchants ?? 0}</span>
+    <span>Pending requests</span><span>${stats.pending_requests ?? 0}</span>
+    <span>Refunded collections</span><span>${money(stats.refunded_paise)}</span>`
+
+  const pending = me.pending_requests || []
+  $('pendingList').innerHTML = pending.length ? pending.slice(0, 4).map((r) => requestCard(r, true)).join('') : '<div class="empty">No pending connection requests.</div>'
+  $('pendingList2').innerHTML = pending.length ? pending.map((r) => requestCard(r, true)).join('') : '<div class="empty">No pending connection requests.</div>'
+  $('historyList').innerHTML = (me.request_history || []).length
+    ? me.request_history.map((r) => requestCard(r, false)).join('')
+    : '<div class="empty">No decisions yet.</div>'
+
+  const linked = me.linked_merchants || []
+  $('linkedPreview').innerHTML = linked.length ? linked.slice(0, 4).map(accountCard).join('') : '<div class="empty">No linked Amanat accounts yet. An Amanat user with the same phone must request this account and be accepted here.</div>'
+  $('accountsList').innerHTML = linked.length ? linked.map(accountCard).join('') : '<div class="empty">No linked Amanat accounts yet.</div>'
+
+  const txs = (me.transactions || []).filter((t) => state.filter === 'ALL' || t.kind === state.filter)
+  $('txList').innerHTML = txs.length ? txs.map((t) => `<div class="item">
+    <div class="head">
+      <div><b>${esc(t.title)}</b><div class="muted tiny">${esc(t.counterparty)} · ${esc(t.rail_ref)}</div></div>
+      <div style="text-align:right"><b>${money(t.amount_paise)}</b><div class="tiny muted">${when(t.created_at)}</div></div>
+    </div>
+    <div class="row" style="margin-top:7px">${statusPill(t.kind)}${statusPill(t.state)}<span class="tiny muted mono">${esc(t.id)}</span></div>
+  </div>`).join('') : '<div class="empty">No collections or payouts yet.</div>'
+
+  document.querySelectorAll('#nav [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === state.view))
+  ;['dashboard', 'requests', 'accounts', 'transactions'].forEach((view) => {
+    $('view-' + view).classList.toggle('hidden', state.view !== view)
+  })
+  const titles = {
+    dashboard: ['Partner overview', 'Account status and Amanat activity'],
+    requests: ['Connection requests', 'Every request is decided here, not in Amanat'],
+    accounts: ['Amanat accounts', 'Accepted links to this partner account'],
+    transactions: ['Transactions', 'Collections and payouts credited to this account'],
+  }
+  $('viewTitle').textContent = titles[state.view][0]
+  $('viewSub').textContent = titles[state.view][1]
+
+  document.querySelectorAll('[data-accept]').forEach((b) => b.onclick = () => decide(b.dataset.accept, 'accept'))
+  document.querySelectorAll('[data-reject]').forEach((b) => b.onclick = () => decide(b.dataset.reject, 'reject'))
+  document.querySelectorAll('[data-goto]').forEach((b) => b.onclick = () => { state.view = b.dataset.goto; render() })
+}
+
+$('registerBtn').onclick = register
+$('loginBtn').onclick = login
+$('refreshBtn').onclick = () => loadMe().then(() => toast('Refreshed'))
+$('logoutBtn').onclick = async () => {
+  try { await api('/api/partner/logout', { method: 'POST' }) } catch {}
+  clearSession()
+  toast('Logged out')
+}
+document.querySelectorAll('#nav [data-view]').forEach((b) => b.onclick = () => { state.view = b.dataset.view; render() })
+document.querySelectorAll('[data-filter]').forEach((b) => b.onclick = () => {
+  state.filter = b.dataset.filter
+  document.querySelectorAll('[data-filter]').forEach((x) => x.classList.toggle('on', x === b))
+  render()
+})
+
+if (state.token) loadMe().then(render)
+else render()
+</script>
+</body>
+</html>
