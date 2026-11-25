@@ -20,6 +20,8 @@ Open:
 - Health: <http://127.0.0.1:8811/health>
 - Meta + rail fees: <http://127.0.0.1:8811/api/meta>
 - Operator console: <http://127.0.0.1:8811/admin>
+- **Amanat Pay Gateway console:** <http://127.0.0.1:8811/gateway>
+- Hosted payment pages: `/pay/<link-slug>` (generated in the gateway console)
 
 Environment variables:
 
@@ -35,13 +37,15 @@ Environment variables:
 npm test
 ```
 
-Covers (12 tests): canonical JSON + Ed25519 domain separation, the full mandate →
+Covers (**20 tests**): canonical JSON + Ed25519 domain separation, the full mandate →
 child mandate → attestation → escrow → receipt → revocation journey, condition
 failure, caps/idempotency/zero-platform-fee policy, the HTTP surface, selective
 disclosure, extra condition types, browser-generated signatures, UPI Autopay
 eMandate lifecycle and retry/peak-hour rules, signed partner webhooks, dispute
 arbitration and refunds, signed reconciliation reports, DPDP consent withdrawal
-and kill-switch enforcement.
+and kill-switch enforcement, plus the full gateway journey (register → connect →
+link → pay → verify → admin outbox), identity restrictions, link rules,
+insufficient funds, refunds, photo validation and public verification.
 
 ## One-click full journey
 
@@ -57,8 +61,35 @@ and an agent child mandate, signs two attestations, locks funds in simulated
 escrow, releases them into a signed receipt, revokes the child mandate, and
 proves the next charge is declined. It also verifies both hash chains.
 
+## Amanat Pay Gateway — how to demo it
+
+1. Open <http://127.0.0.1:8811/gateway> and register a **merchant**. Each new
+   account receives `500000` paise of sandbox credit.
+2. Click **Show sandbox identities**, then connect the merchant to a matching
+   SNSX Bank or Nadi Pay local identity by phone (for example
+   `+919900000002` for SNSX, `+919910000002` for Nadi).
+3. Create a payment link: amount in ₹, product name, description, optional photo,
+   settlement provider, validity and optional rules (`single_use`,
+   `require_snsx_identity`, `require_nadi_identity`, `max_payments`).
+4. Open the generated `/pay/<slug>` link in another browser profile. Register a
+   **customer**, connect a sandbox identity, and pay. Only connected
+   SNSX/Nadi sandbox users can pay.
+5. Verify the receipt from the public `/api/gateway/payments/:id/verify` link,
+   refund from the merchant console, and watch users, connections, links,
+   payments, settlements and the partner-app event outbox appear in `/admin`.
+
+Seed sandbox identities:
+
+| Provider | Phone | Local account ref |
+| --- | --- | --- |
+| SNSX Bank | `+919900000001` | `SNSX-SB-000001` |
+| SNSX Bank | `+919900000002` | `SNSX-SB-000002` |
+| Nadi Pay | `+919910000001` | `NADI-PAY-000001` |
+| Nadi Pay | `+919910000002` | `NADI-PAY-000002` |
+
 ## What works today
 
+- **Amanat Pay Gateway:** self-registration, sandbox wallet and ledger, phone-matched SNSX/Nadi identity connections, payment links with optional photo, hosted payment pages, merchant analytics, refunds, publicly verifiable receipts, admin visibility and a local partner-app event outbox
 - Signed mandates (Ed25519 over canonical JSON), revocation, suspension
 - Child mandates with parent/child cap and condition intersection
 - Signed attestations and condition evaluation
@@ -79,6 +110,7 @@ proves the next charge is declined. It also verifies both hash chains.
 ## What does not exist
 
 - Real money, real UPI, real bank settlement
+- Live SNSX Bank / Nadi Pay API calls or external app updates (events are queued locally only)
 - Real KYC, real card storage, PPI, lending, crypto, cross-border transfer
 - A container, a public address, production keys or any deployment
 - Any change to NADI Pay / SNSX Bank, its port `8000`, DB, repo or hosting

@@ -40,9 +40,14 @@ regulatory permissions described in
 | DPDP notices, consent, withdrawal, rights requests | Complete (readiness) | `src/privacy.ts`, tests |
 | Emergency kill switch | Complete | `setKillSwitch`, tests |
 | Browser WebCrypto workbench and operator console | Complete | `public/admin.html`, syntax + HTTP smoke |
-| Automated test suite | **12/12 passing** | `npm test` |
+| Amanat Pay Gateway: registration, wallet, connections, links, hosted pages | Complete (closed-loop sandbox) | `src/gateway.ts`, `public/gateway.html`, `public/pay.html`, tests |
+| Merchant analytics, refunds, public receipt verification | Complete (sandbox) | `src/gateway.ts`, tests |
+| Partner-app event outbox and admin gateway visibility | Complete (local only) | `gateway_events`, `/api/admin/gateway/*`, tests |
+| Automated test suite | **20/20 passing** | `npm test` |
 
-Run it with `npm start` and open <http://127.0.0.1:8811/admin>.
+Run it with `npm start`, open the operator console at
+<http://127.0.0.1:8811/admin> and the gateway console at
+<http://127.0.0.1:8811/gateway>.
 
 ---
 
@@ -58,6 +63,10 @@ Run it with `npm start` and open <http://127.0.0.1:8811/admin>.
 | Identity/KYC | Registered public keys only | Partner KYC/CKYCR, CKYCR-based due diligence |
 | DPDP evidence | Signed notice/consent/withdrawal ledger | Full notices, rights, retention and breach workflow under counsel |
 | Audit | SQLite hash chains | Append-only WORM/HSM-backed audit store with India residency |
+| Gateway identities | Phone match in a local seed registry | Bank/PA KYC + CKYCR verification, user consent and AFA |
+| Gateway wallet | Local sandbox credits and ledger rows | Partner-held wallet/escrow; Amanat never holds funds |
+| Gateway settlement | Payer credit debited, merchant credited, `SANDBOX-GW-` ref | Bank/PA settlement with signed webhooks and daily reconciliation |
+| Partner app updates | `gateway_events` rows marked `QUEUED` | Authenticated event delivery to SNSX/Nadi apps after contracts |
 
 No UPI PIN, card PAN/CVV, bank credential, production key, tunnel token or
 runtime database is present in the repository.

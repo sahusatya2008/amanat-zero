@@ -19,6 +19,7 @@ export const DOMAIN = {
   dispute: 'AMANAT-DISPUTE-v1',
   reconciliation: 'AMANAT-RECON-v1',
   privacy: 'AMANAT-PRIVACY-v1',
+  gateway: 'AMANAT-GATEWAY-v1',
 } as const
 
 /** Stable JSON: object keys sorted recursively, arrays left in order. */

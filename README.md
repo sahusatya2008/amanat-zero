@@ -22,11 +22,19 @@ now exist in `src/`, `tests/` and `public/`: mandates, child mandates,
 attestations, escrow, receipts, selective disclosure, UPI Autopay eMandates,
 signed partner webhooks, disputes/arbitration, signed reconciliation, DPDP
 consent/rights flows, hash-chained audits, an operator console and an emergency
-kill switch. `npm test` passes **12/12**.
+kill switch. It also includes the **SNSX Fin System · Amanat Pay Gateway**:
+self-registration, sandbox wallets, phone-matched SNSX Bank / Nadi Pay identity
+connections, payment links with optional photos, hosted payment pages, merchant
+analytics, refunds, public receipt verification, admin visibility and a local
+partner-app event outbox. `npm test` passes **20/20**.
+
+Open the gateway console at <http://127.0.0.1:8811/gateway> and the operator
+console at <http://127.0.0.1:8811/admin>.
 
 It is still deliberately:
 
 - **sandbox-only — no real money, no real UPI, no bank connection**,
+- **closed-loop — SNSX/Nadi identities are matched in a local registry; no external app or API is contacted**,
 - **a private GitHub repository (`origin`), not a deployment**,
 - **no Docker container, hosted address or production keys**,
 - **no real-money, PSP or regulatory integration**.

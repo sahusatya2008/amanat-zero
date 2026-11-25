@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SNSX Fin System · Amanat Pay Gateway — Sandbox</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:#07101f; --panel:#101b30; --panel2:#14233d; --line:#27405f;
+    --text:#e9f1ff; --muted:#9db2d0; --mint:#3fe0b0; --gold:#ffcc66; --red:#ff7b8a;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:radial-gradient(1200px 600px at 10% -10%,#123 0,transparent 60%),var(--bg);
+    color:var(--text); font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; padding:20px; min-height:100vh }
+  a { color:var(--mint) }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:16px }
+  .brand { font-size:18px; font-weight:700; letter-spacing:.02em }
+  .brand span { color:var(--mint) }
+  .badge { border:1px solid var(--gold); color:var(--gold); padding:3px 8px; border-radius:999px; font-size:11px }
+  .spacer { flex:1 }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; align-items:start }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px }
+  .panel.wide { grid-column:1/-1 }
+  h2 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.12em; margin:0 0 12px }
+  h3 { font-size:15px; color:var(--mint); margin:0 0 8px }
+  label { display:block; color:var(--muted); font-size:12px; margin:8px 0 4px }
+  input,select,textarea { width:100%; background:#0a1426; border:1px solid var(--line); color:var(--text);
+    padding:9px 10px; border-radius:7px; font:inherit }
+  textarea { min-height:70px; resize:vertical }
+  button { background:var(--mint); color:#04140f; border:0; border-radius:7px; padding:9px 14px; font:inherit;
+    font-weight:700; cursor:pointer; margin:8px 6px 0 0 }
+  button.secondary { background:transparent; color:var(--mint); border:1px solid var(--mint) }
+  button.danger { background:transparent; color:var(--red); border:1px solid var(--red) }
+  button:disabled { opacity:.45; cursor:not-allowed }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:end }
+  .row > * { flex:1; min-width:130px }
+  .row button { flex:0 0 auto }
+  .muted { color:var(--muted); font-size:12px }
+  .ok { color:var(--mint) } .warn { color:var(--gold) } .err { color:var(--red) }
+  pre { white-space:pre-wrap; word-break:break-word; background:#0a1426; border:1px solid var(--line);
+    border-radius:7px; padding:10px; max-height:240px; overflow:auto; font-size:12px }
+  .money { font-size:30px; font-weight:700; color:var(--mint) }
+  .pill { display:inline-block; padding:2px 8px; border:1px solid var(--line); border-radius:999px; font-size:11px; margin:2px }
+  .hidden { display:none }
+  #notice { position:sticky; bottom:0; background:#0a1426ee; border:1px solid var(--line);
+    padding:10px 14px; border-radius:8px; margin-top:16px }
+  .item { border-top:1px solid var(--line); padding:10px 0 }
+  .item:first-child { border-top:0 }
+  .item b { color:var(--text) }
+  code { color:var(--gold) }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">SNSX <span>Fin System</span> · Amanat Pay Gateway</div>
+  <span class="badge">SANDBOX · NO REAL MONEY</span>
+  <div class="spacer"></div>
+  <a href="/admin">Operator console</a>
+  <a href="/health">Health</a>
+</header>
+
+<div id="auth" class="panel">
+  <h2>Register or sign in</h2>
+  <div class="grid">
+    <div>
+      <h3>Create account</h3>
+      <label>Full name</label><input id="regName" placeholder="Merchant or customer name" />
+      <label>Phone (must match your SNSX Bank / Nadi Pay sandbox identity to connect)</label>
+      <input id="regPhone" placeholder="+919900000002" />
+      <label>Email (optional)</label><input id="regEmail" placeholder="you@example.com" />
+      <label>Role</label>
+      <select id="regRole"><option value="merchant">Merchant — collect payments</option><option value="customer">Customer — pay links</option></select>
+      <button id="register">Register</button>
+    </div>
+    <div>
+      <h3>Sign in</h3>
+      <label>Registered phone</label><input id="loginPhone" placeholder="+919900000002" />
+      <button id="login" class="secondary">Get my token</button>
+      <p class="muted">Your token is stored only in this browser's local storage. It is not a bank credential.</p>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <h2>Session</h2>
+        <div id="who"></div>
+        <button id="logout" class="danger">Sign out</button>
+      </div>
+
+      <div class="panel">
+        <h2>Wallet · sandbox credits</h2>
+        <div class="money" id="balance">₹0.00</div>
+        <p class="muted">No real money. Credits exist only inside this gateway.</p>
+        <div class="row">
+          <input id="topupAmount" type="number" min="1" max="1000000" value="100000" placeholder="paise" />
+          <button id="topup">Add sandbox credits</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Connected settlement identities</h2>
+        <p class="muted">Only a phone that already exists in the local SNSX Bank / Nadi Pay sandbox registry can be connected. No external app is contacted.</p>
+        <div id="connections"></div>
+        <label>Provider</label>
+        <select id="connProvider"><option value="SNSX_BANK">SNSX Bank</option><option value="NADI_PAY">Nadi Pay</option></select>
+        <label>Registered phone</label><input id="connPhone" placeholder="+919900000002" />
+        <button id="connect">Connect identity</button>
+        <button id="showDemo" class="secondary">Show sandbox identities</button>
+        <div id="demoList" class="hidden"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel" id="linkPanel">
+        <h2>Create a payment link</h2>
+        <label>Amount to receive (₹)</label><input id="linkAmount" type="number" min="1" step="0.01" value="499.00" />
+        <label>Product / service name</label><input id="linkProduct" placeholder="e.g. Design consultation" />
+        <label>Description</label><textarea id="linkDescription" placeholder="What the customer is paying for"></textarea>
+        <label>Product photo (optional, PNG/JPEG/WebP/GIF, max 2 MB)</label><input id="linkPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+        <label>Settlement identity</label><select id="linkProvider"></select>
+        <label>Valid for (hours)</label><input id="linkHours" type="number" min="1" value="168" />
+        <label>Link rules</label>
+        <label><input type="checkbox" id="condSingle" style="width:auto" /> Single use — closes after first payment</label>
+        <label><input type="checkbox" id="condSnsx" style="width:auto" /> Payer must have SNSX Bank identity</label>
+        <label><input type="checkbox" id="condNadi" style="width:auto" /> Payer must have Nadi Pay identity</label>
+        <button id="createLink">Generate payment link</button>
+        <div id="createdLink"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Merchant analytics</h2>
+        <pre id="analytics">—</pre>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2>Payment links</h2>
+        <div id="links">—</div>
+      </div>
+      <div class="panel">
+        <h2>Payments &amp; receipts</h2>
+        <div id="payments">—</div>
+      </div>
+      <div class="panel">
+        <h2>Wallet ledger</h2>
+        <pre id="ledger">—</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="notice">Sandbox only · SNSX Fin System · Amanat Pay Gateway · 0% Amanat platform fee on UPI-shaped payments · No RBI/NPCI approval claim.</div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'amanat_gateway_token'
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const inr = (paise) => '₹' + (Number(paise || 0) / 100).toFixed(2)
+const when = (ts) => ts ? new Date(ts).toLocaleString() : '—'
+
+let token = localStorage.getItem(TOKEN_KEY) || ''
+let profile = null
+
+async function api(path, options = {}) {
+  const headers = { ...(options.headers || {}) }
+  if (options.body) headers['content-type'] = 'application/json'
+  if (token) headers['x-gateway-token'] = token
+  const res = await fetch(path, { ...options, headers })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`)
+  return data
+}
+
+function say(id, html, cls = '') { $(id).innerHTML = `<div class="${cls}">${html}</div>` }
+
+async function refresh() {
+  if (!token) { $('auth').classList.remove('hidden'); $('app').classList.add('hidden'); return }
+  try {
+    const me = await api('/api/gateway/me')
+    profile = me.user
+    $('auth').classList.add('hidden')
+    $('app').classList.remove('hidden')
+    $('who').innerHTML = `<b>${esc(me.user.name)}</b> <span class="pill">${esc(me.user.role)}</span>
+      <span class="pill">${esc(me.user.phone_masked)}</span><br><span class="muted">token: <code>${esc(token.slice(0, 12))}…</code></span>`
+    $('balance').textContent = inr(me.wallet.balance_paise)
+
+    const demo = await api('/api/gateway/demo-identities')
+    $('demoList').innerHTML = demo.map(d => `${esc(d.provider)} · ${esc(d.phone)} · ${esc(d.account_ref)} — ${esc(d.holder_name)}`).join('<br>')
+
+    const conns = await api('/api/gateway/connections')
+    $('connections').innerHTML = conns.length ? conns.map(c =>
+      `<div class="item"><b>${esc(c.provider)}</b> <span class="pill">${esc(c.account_ref_masked)}</span>
+       <span class="muted">${esc(c.holder_name)}</span>
+       <button class="danger" data-disconnect="${esc(c.id)}">Disconnect</button></div>`).join('')
+      : '<p class="warn">No identity connected. Merchants cannot create links and customers cannot pay until one is connected.</p>'
+    document.querySelectorAll('[data-disconnect]').forEach(b => b.onclick = async () => {
+      try { await api(`/api/gateway/connections/${b.dataset.disconnect}/disconnect`, { method:'POST', body:'{}' }); await refresh() }
+      catch (e) { alert(e.message) }
+    })
+
+    const providers = [...new Set(conns.map(c => c.provider))]
+    const sel = $('linkProvider'), keep = sel.value
+    sel.innerHTML = providers.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')
+    if (providers.includes(keep)) sel.value = keep
+    $('linkPanel').classList.toggle('hidden', profile.role !== 'merchant')
+
+    const links = await api('/api/gateway/links')
+    $('links').innerHTML = links.length ? links.map(l => {
+      const url = location.origin + '/pay/' + esc(l.slug)
+      return `<div class="item"><b>${esc(l.product_name)}</b> — ${inr(l.amount_paise)}
+        <span class="pill">${esc(l.state)}</span><span class="pill">${esc(l.settlement_provider)}</span>
+        <div class="muted"><a href="${url}" target="_blank">${esc(url)}</a></div>
+        <div class="muted">${esc(l.description || '')} · expires ${when(l.expires_at)} · ${esc(l.conditions.map(c => c.type).join(', ') || 'no rules')}</div>
+        <button class="secondary" data-copy="${esc(l.slug)}">Copy link</button>
+        <button class="secondary" data-verifylink="${esc(l.id)}">Verify signature</button>
+        ${l.state === 'OPEN' ? `<button class="danger" data-closelink="${esc(l.id)}">Close</button>` : ''}
+        </div>`
+    }).join('') : '<p class="muted">No links yet.</p>'
+    document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+      navigator.clipboard?.writeText(location.origin + '/pay/' + b.dataset.copy)
+      b.textContent = 'Copied'
+    })
+    document.querySelectorAll('[data-closelink]').forEach(b => b.onclick = async () => {
+      try { await api(`/api/gateway/links/${b.dataset.closelink}/close`, { method:'POST', body:'{}' }); await refresh() }
+      catch (e) { alert(e.message) }
+    })
+    document.querySelectorAll('[data-verifylink]').forEach(b => b.onclick = async () => {
+      try { alert(JSON.stringify(await api(`/api/gateway/links/${b.dataset.verifylink}/verify`), null, 2)) }
+      catch (e) { alert(e.message) }
+    })
+
+    const payments = await api('/api/gateway/payments')
+    $('payments').innerHTML = payments.length ? payments.map(p =>
+      `<div class="item"><b>${esc(p.product_name)}</b> — ${inr(p.amount_paise)}
+       <span class="pill">${esc(p.state)}</span><span class="muted">${esc(p.provider)} · ${when(p.created_at)}</span>
+       <div class="muted">ref <code>${esc(p.rail_ref)}</code></div>
+       <button class="secondary" data-verifypay="${esc(p.id)}">Verify receipt</button>
+       ${profile.role === 'merchant' && p.state === 'SETTLED' ? `<button class="danger" data-refund="${esc(p.id)}">Refund</button>` : ''}
+       </div>`).join('') : '<p class="muted">No payments yet.</p>'
+    document.querySelectorAll('[data-verifypay]').forEach(b => b.onclick = async () => {
+      try { alert(JSON.stringify(await api(`/api/gateway/payments/${b.dataset.verifypay}/verify`), null, 2)) }
+      catch (e) { alert(e.message) }
+    })
+    document.querySelectorAll('[data-refund]').forEach(b => b.onclick = async () => {
+      if (!confirm('Refund this sandbox payment?')) return
+      try { await api(`/api/gateway/payments/${b.dataset.refund}/refund`, { method:'POST', body:JSON.stringify({ reason:'merchant console' }) }); await refresh() }
+      catch (e) { alert(e.message) }
+    })
+
+    $('ledger').textContent = (await api('/api/gateway/ledger')).map(l =>
+      `${when(l.created_at)} ${l.delta_paise >= 0 ? '+' : ''}${inr(l.delta_paise)} ${l.reason}`).join('\n') || '—'
+    $('analytics').textContent = profile.role === 'merchant'
+      ? JSON.stringify(await api('/api/gateway/analytics'), null, 2) : 'Merchant role only.'
+  } catch (e) {
+    if (/token/.test(e.message)) { token = ''; localStorage.removeItem(TOKEN_KEY); await refresh(); return }
+    console.error(e)
+  }
+}
+
+$('register').onclick = async () => {
+  try {
+    const result = await api('/api/gateway/register', { method:'POST', body:JSON.stringify({
+      name: $('regName').value, phone: $('regPhone').value, email: $('regEmail').value || null, role: $('regRole').value,
+    }) })
+    token = result.token; localStorage.setItem(TOKEN_KEY, token); await refresh()
+  } catch (e) { alert(e.message) }
+}
+$('login').onclick = async () => {
+  try {
+    const result = await api('/api/gateway/login', { method:'POST', body:JSON.stringify({ phone: $('loginPhone').value }) })
+    token = result.token; localStorage.setItem(TOKEN_KEY, token); await refresh()
+  } catch (e) { alert(e.message) }
+}
+$('logout').onclick = () => { token=''; localStorage.removeItem(TOKEN_KEY); refresh() }
+$('showDemo').onclick = () => $('demoList').classList.toggle('hidden')
+$('connect').onclick = async () => {
+  try {
+    await api('/api/gateway/connect', { method:'POST', body:JSON.stringify({ provider: $('connProvider').value, phone: $('connPhone').value }) })
+    await refresh()
+  } catch (e) { alert(e.message) }
+}
+$('topup').onclick = async () => {
+  try {
+    await api('/api/gateway/topup', { method:'POST', body:JSON.stringify({ amount_paise: Math.round(Number($('topupAmount').value)) }) })
+    await refresh()
+  } catch (e) { alert(e.message) }
+}
+$('createLink').onclick = async () => {
+  try {
+    const file = $('linkPhoto').files[0]
+    let photo = null
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) throw new Error('photo must be 2 MB or smaller')
+      photo = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = () => reject(new Error('could not read photo'))
+        reader.readAsDataURL(file)
+      })
+    }
+    const conditions = []
+    if ($('condSingle').checked) conditions.push({ type:'single_use' })
+    if ($('condSnsx').checked) conditions.push({ type:'require_snsx_identity' })
+    if ($('condNadi').checked) conditions.push({ type:'require_nadi_identity' })
+    const link = await api('/api/gateway/links', { method:'POST', body:JSON.stringify({
+      amount_paise: Math.round(Number($('linkAmount').value) * 100),
+      product_name: $('linkProduct').value, description: $('linkDescription').value,
+      settlement_provider: $('linkProvider').value, valid_hours: Number($('linkHours').value),
+      photo, conditions,
+    }) })
+    say('createdLink', `<div class="ok">Link created: <a href="/pay/${esc(link.slug)}" target="_blank">${esc(location.origin + '/pay/' + link.slug)}</a></div>`)
+    await refresh()
+  } catch (e) { say('createdLink', esc(e.message), 'err') }
+}
+
+refresh()
+</script>
+</body>
+</html>

@@ -26,6 +26,30 @@ import {
   recordPrivacyConsent,
   withdrawPrivacyConsent,
 } from './privacy.ts'
+import {
+  closeLink,
+  connectIdentity,
+  createPaymentLink as createLink,
+  demoIdentities,
+  disconnectIdentity,
+  gatewayAdmin,
+  gatewayOverview,
+  getLinkBySlug,
+  getLinkPhoto,
+  ledgerFor,
+  listConnections,
+  listLinks,
+  listPayments,
+  loginUser,
+  me,
+  merchantAnalytics,
+  payLink,
+  refundPayment,
+  registerUser,
+  topup,
+  verifyLink,
+  verifyPayment,
+} from './gateway.ts'
 
 const PORT = Number(process.env.AMANAT_PORT || 8811)
 const HOST = process.env.AMANAT_HOST || '127.0.0.1'
@@ -42,7 +66,7 @@ function json(res: http.ServerResponse, status: number, body: any) {
   res.end(payload)
 }
 
-function text(res: http.ServerResponse, status: number, body: string, contentType: string, filename?: string) {
+function text(res: http.ServerResponse, status: number, body: string | Buffer, contentType: string, filename?: string) {
   res.writeHead(status, {
     'content-type': contentType,
     'content-length': Buffer.byteLength(body),
@@ -75,6 +99,14 @@ function requireAdmin(req: http.IncomingMessage, url: URL) {
   }
 }
 
+function gatewayToken(req: http.IncomingMessage, url: URL) {
+  const token = req.headers['x-gateway-token'] ?? url.searchParams.get('gateway_token')
+  if (!token || typeof token !== 'string') {
+    throw new core.AppError('gateway token required — register or login first', 401, 'UNAUTHORIZED')
+  }
+  return token
+}
+
 function match(pathname: string, pattern: RegExp): string[] | null {
   const result = pattern.exec(pathname)
   return result ? result.slice(1) : null
@@ -82,14 +114,23 @@ function match(pathname: string, pattern: RegExp): string[] | null {
 
 export function createServer() {
   const consoleHtml = readFileSync(path.join(process.cwd(), 'public', 'admin.html'))
+  const gatewayHtml = readFileSync(path.join(process.cwd(), 'public', 'gateway.html'))
+  const payHtml = readFileSync(path.join(process.cwd(), 'public', 'pay.html'))
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', `http://${HOST}`)
       const p = url.pathname
       const method = req.method || 'GET'
+      let params: string[] | null
 
       if (method === 'GET' && (p === '/' || p === '/admin')) {
         return text(res, 200, consoleHtml.toString('utf8'), 'text/html; charset=utf-8')
+      }
+      if (method === 'GET' && p === '/gateway') {
+        return text(res, 200, gatewayHtml.toString('utf8'), 'text/html; charset=utf-8')
+      }
+      if (method === 'GET' && (params = match(p, /^\/pay\/([^/]+)$/))) {
+        return text(res, 200, payHtml.toString('utf8'), 'text/html; charset=utf-8')
       }
       if (method === 'GET' && p === '/health') {
         return json(res, 200, {
@@ -116,8 +157,50 @@ export function createServer() {
 
       const body = method === 'POST' ? await readJson(req) : {}
 
+      /* ---------------- SNSX Fin System · Amanat Pay Gateway ---------------- */
+      // Public: anyone may inspect a hosted payment link before signing in.
+      if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)\/photo$/))) {
+        const photo = getLinkPhoto(params[0])
+        return text(res, 200, photo.data, photo.mime)
+      }
+      if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)$/))) {
+        return json(res, 200, getLinkBySlug(params[0]))
+      }
+      // Receipts and signed links are publicly verifiable — that is the point.
+      if (method === 'GET' && (params = match(p, /^\/api\/gateway\/payments\/([^/]+)\/verify$/))) {
+        return json(res, 200, verifyPayment(params[0]))
+      }
+      if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)\/verify$/))) {
+        return json(res, 200, verifyLink(params[0]))
+      }
+      if (method === 'GET' && p === '/api/gateway/demo-identities') return json(res, 200, demoIdentities())
+      if (method === 'POST' && p === '/api/gateway/register') return json(res, 201, registerUser(body))
+      if (method === 'POST' && p === '/api/gateway/login') return json(res, 200, loginUser(body))
+
+      if (p.startsWith('/api/gateway/')) {
+        const token = gatewayToken(req, url)
+        if (method === 'GET' && p === '/api/gateway/me') return json(res, 200, me(token))
+        if (method === 'GET' && p === '/api/gateway/connections') return json(res, 200, listConnections(token))
+        if (method === 'POST' && p === '/api/gateway/connect') return json(res, 201, connectIdentity(token, body))
+        if (method === 'POST' && (params = match(p, /^\/api\/gateway\/connections\/([^/]+)\/disconnect$/))) {
+          return json(res, 200, disconnectIdentity(token, params[0]))
+        }
+        if (method === 'POST' && p === '/api/gateway/topup') return json(res, 200, topup(token, body))
+        if (method === 'GET' && p === '/api/gateway/ledger') return json(res, 200, ledgerFor(token))
+        if (method === 'GET' && p === '/api/gateway/links') return json(res, 200, listLinks(token))
+        if (method === 'POST' && p === '/api/gateway/links') return json(res, 201, createLink(token, body))
+        if (method === 'POST' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)\/close$/))) {
+          return json(res, 200, closeLink(token, params[0]))
+        }
+        if (method === 'POST' && p === '/api/gateway/pay') return json(res, 200, payLink(token, body))
+        if (method === 'GET' && p === '/api/gateway/payments') return json(res, 200, listPayments(token))
+        if (method === 'POST' && (params = match(p, /^\/api\/gateway\/payments\/([^/]+)\/refund$/))) {
+          return json(res, 200, refundPayment(token, params[0], body.reason || 'merchant refund'))
+        }
+        if (method === 'GET' && p === '/api/gateway/analytics') return json(res, 200, merchantAnalytics(token))
+      }
+
       if (method === 'POST' && p === '/api/principals') return json(res, 201, core.registerPrincipal(body))
-      let params: string[] | null
       if (method === 'GET' && (params = match(p, /^\/api\/principals\/([^/]+)$/))) {
         return json(res, 200, core.getPrincipal(params[0]))
       }
@@ -230,6 +313,10 @@ export function createServer() {
       if (p.startsWith('/api/admin/')) {
         requireAdmin(req, url)
         if (method === 'GET' && p === '/api/admin/overview') return json(res, 200, core.overview())
+        if (method === 'GET' && p === '/api/admin/gateway/overview') return json(res, 200, gatewayOverview())
+        if (method === 'GET' && (params = match(p, /^\/api\/admin\/gateway\/(users|connections|links|payments|settlements|events)$/))) {
+          return json(res, 200, gatewayAdmin(params[0] as any))
+        }
         if (method === 'GET' && p === '/api/admin/mandates') return json(res, 200, core.listMandates())
         if (method === 'GET' && p === '/api/admin/charges') return json(res, 200, core.listCharges())
         if (method === 'GET' && p === '/api/admin/locks') return json(res, 200, core.listLocks())

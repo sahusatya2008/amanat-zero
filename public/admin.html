@@ -32,7 +32,8 @@
 </head>
 <body>
   <h1>Amanat Zero — Sandbox Console</h1>
-  <div class="sub">Pay with rules, not just a tap. · Signed mandates, conditional escrow, agent authority, portable receipts.</div>
+  <div class="sub">Pay with rules, not just a tap. · Signed mandates, conditional escrow, agent authority, portable receipts.
+    · <a href="/gateway">SNSX Fin System · Amanat Pay Gateway →</a></div>
   <div class="warn">SANDBOX ONLY — no real money, no UPI, no bank. Rail references start with <b>SANDBOX-</b>. Demo admin token: <code>sandbox-admin</code> (change with <code>AMANAT_ADMIN_TOKEN</code>).</div>
 
   <div class="bar">
@@ -223,6 +224,13 @@
     <div class="panel"><h2>Reconciliation</h2><pre id="reconciliation">—</pre></div>
     <div class="panel"><h2>DPDP readiness</h2><pre id="privacy">—</pre></div>
     <div class="panel"><h2>Security controls</h2><pre id="security">—</pre></div>
+    <div class="panel"><h2>Pay Gateway overview</h2><pre id="gwOverview">—</pre></div>
+    <div class="panel"><h2>Pay Gateway users</h2><pre id="gwUsers">—</pre></div>
+    <div class="panel"><h2>Pay Gateway connections</h2><pre id="gwConnections">—</pre></div>
+    <div class="panel"><h2>Payment links</h2><pre id="gwLinks">—</pre></div>
+    <div class="panel"><h2>Gateway payments</h2><pre id="gwPayments">—</pre></div>
+    <div class="panel"><h2>Gateway settlements</h2><pre id="gwSettlements">—</pre></div>
+    <div class="panel"><h2>Partner app event outbox</h2><pre id="gwEvents">—</pre></div>
   </div>
 
 <script>
@@ -281,12 +289,17 @@ async function refresh() {
   status('refreshing…')
   try {
     const [overview, rails, mandates, charges, locks, receipts, disclosures, consent, audit,
-      emandates, disputes, reconciliation, privacy, security, notices] = await Promise.all([
+      emandates, disputes, reconciliation, privacy, security, notices,
+      gwOverview, gwUsers, gwConnections, gwLinks, gwPayments, gwSettlements, gwEvents] = await Promise.all([
       api('/api/admin/overview'), api('/api/rails'), api('/api/admin/mandates'),
       api('/api/admin/charges'), api('/api/admin/locks'), api('/api/admin/receipts'),
       api('/api/admin/disclosures'), api('/api/admin/consent-ledger?limit=15'), api('/api/admin/audit?limit=15'),
       api('/api/admin/emandates'), api('/api/admin/disputes'), api('/api/admin/reconciliation'),
       api('/api/admin/privacy'), api('/api/admin/security'), api('/api/privacy/notices'),
+      api('/api/admin/gateway/overview'), api('/api/admin/gateway/users'),
+      api('/api/admin/gateway/connections'), api('/api/admin/gateway/links'),
+      api('/api/admin/gateway/payments'), api('/api/admin/gateway/settlements'),
+      api('/api/admin/gateway/events'),
     ])
     show('overview', Object.entries(overview).map(([k, v]) => `${k}: ${v}`).join('\n'))
     show('rails', rails.map(r => `${r.id.padEnd(11)} fee=${String(r.fee_paise).padStart(4)}p zero_fee=${r.zero_fee} real=${r.real}`).join('\n'))
@@ -302,6 +315,13 @@ async function refresh() {
     show('reconciliation', reconciliation.map(r => `${short(r.id,18)} ${r.period} expected=${r.expected_count} actual=${r.actual_count}`).join('\n') || 'none')
     show('privacy', Object.entries(privacy).map(([k, v]) => `${k}: ${v}`).join('\n'))
     show('security', `kill_switch: ${security.kill_switch}\npeak hours: ${security.peak_hour_policy.blocked_windows.join(', ')}`)
+    show('gwOverview', Object.entries(gwOverview).map(([k, v]) => `${k}: ${v}`).join('\n'))
+    show('gwUsers', gwUsers.map(u => `${short(u.id,18)} ${u.role.padEnd(8)} ${u.name} ${u.phone} ${u.state}`).join('\n') || 'none')
+    show('gwConnections', gwConnections.map(c => `${short(c.id,18)} ${c.provider.padEnd(10)} ${c.user_name} ${c.account_ref_masked} ${c.state}`).join('\n') || 'none')
+    show('gwLinks', gwLinks.map(l => `${short(l.id,18)} ${l.state.padEnd(7)} ${String(l.amount_paise/100).padStart(7)}₹ ${l.product_name} ${l.settlement_provider}`).join('\n') || 'none')
+    show('gwPayments', gwPayments.map(p => `${short(p.id,18)} ${p.state.padEnd(8)} ${String(p.amount_paise/100).padStart(7)}₹ ${p.provider} ${short(p.rail_ref,24)}`).join('\n') || 'none')
+    show('gwSettlements', gwSettlements.map(s => `${short(s.id,18)} ${s.state.padEnd(8)} ${String(s.amount_paise/100).padStart(7)}₹ ${s.provider}`).join('\n') || 'none')
+    show('gwEvents', gwEvents.map(e => `${short(e.id,18)} ${e.event_type.padEnd(22)} → ${e.target_app} [${e.state}]`).join('\n') || 'none')
     const noticeSelect = $('privNotice')
     const keepNotice = noticeSelect.value
     noticeSelect.innerHTML = ''

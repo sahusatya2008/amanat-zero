@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pay · SNSX Fin System · Amanat Pay Gateway</title>
+<style>
+  :root { color-scheme:dark; --bg:#07101f; --panel:#101b30; --line:#27405f; --text:#e9f1ff; --muted:#9db2d0; --mint:#3fe0b0; --gold:#ffcc66 }
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;
+    background:radial-gradient(900px 500px at 50% -10%,#123 0,transparent 60%),var(--bg);
+    color:var(--text); font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace }
+  .card { width:100%; max-width:460px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px }
+  .brand { color:var(--mint); font-weight:700; font-size:12px; letter-spacing:.06em; text-transform:uppercase }
+  .badge { display:inline-block; border:1px solid var(--gold); color:var(--gold); padding:2px 8px; border-radius:999px; font-size:10px; margin-left:8px }
+  .product { margin:18px 0 8px; font-size:20px; font-weight:700 }
+  .amount { font-size:38px; font-weight:700; color:var(--mint); margin:6px 0 16px }
+  img { width:100%; max-height:220px; object-fit:cover; border-radius:10px; border:1px solid var(--line); margin-bottom:14px }
+  label { display:block; color:var(--muted); font-size:12px; margin:10px 0 4px }
+  input,select { width:100%; background:#0a1426; border:1px solid var(--line); color:var(--text); padding:10px; border-radius:8px; font:inherit }
+  button { width:100%; background:var(--mint); color:#04140f; border:0; border-radius:8px; padding:12px; font:inherit; font-weight:700; cursor:pointer; margin-top:14px }
+  button.secondary { background:transparent; color:var(--mint); border:1px solid var(--mint) }
+  .muted { color:var(--muted); font-size:12px }
+  .note { border:1px solid var(--gold); color:var(--gold); border-radius:8px; padding:10px; margin-top:14px; font-size:12px }
+  .ok { color:var(--mint) } .err { color:#ff7b8a }
+  pre { white-space:pre-wrap; word-break:break-word; background:#0a1426; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:11px }
+  a { color:var(--mint) }
+  .hidden { display:none }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand">SNSX Fin System · Amanat Pay Gateway <span class="badge">SANDBOX</span></div>
+
+  <div id="loading" class="muted">Loading payment link…</div>
+
+  <div id="link" class="hidden">
+    <img id="photo" class="hidden" alt="Product photo" />
+    <div class="product" id="product"></div>
+    <div class="muted" id="description"></div>
+    <div class="amount" id="amount"></div>
+    <div class="muted">Paying <b id="merchant"></b></div>
+    <div class="muted" id="meta"></div>
+    <div class="note">Closed-loop sandbox. Only users with a connected SNSX Bank or Nadi Pay <b>sandbox identity</b> can pay. No real money moves.</div>
+
+    <div id="guest">
+      <label>Your registered phone</label>
+      <input id="phone" placeholder="+919900000001" />
+      <button id="signin" class="secondary">Sign in to pay</button>
+      <p class="muted">Not registered? <a href="/gateway">Create an account</a> first, then come back here.</p>
+    </div>
+
+    <div id="identity" class="hidden">
+      <h3 style="color:var(--mint)">Connect a settlement identity</h3>
+      <p class="muted">Choose the sandbox identity you want to pay with. No external app is contacted.</p>
+      <label>Provider</label>
+      <select id="provider"><option value="SNSX_BANK">SNSX Bank</option><option value="NADI_PAY">Nadi Pay</option></select>
+      <label>Registered phone</label>
+      <input id="identityPhone" placeholder="+919900000001" />
+      <button id="connect" class="secondary">Connect</button>
+      <button id="showDemo" class="secondary">Show sandbox identities</button>
+      <pre id="demoList" class="hidden"></pre>
+    </div>
+
+    <div id="ready" class="hidden">
+      <div class="muted">Paying with sandbox credits · <span id="wallet"></span></div>
+      <button id="pay">Pay now</button>
+    </div>
+
+    <div id="result" class="hidden"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'amanat_gateway_token'
+const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '')
+let token = localStorage.getItem(TOKEN_KEY) || ''
+let link = null
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const inr = (p) => '₹' + (Number(p || 0) / 100).toFixed(2)
+
+async function api(path, options = {}) {
+  const headers = { ...(options.headers || {}) }
+  if (options.body) headers['content-type'] = 'application/json'
+  if (token) headers['x-gateway-token'] = token
+  const res = await fetch(path, { ...options, headers })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`)
+  return data
+}
+
+async function load() {
+  try {
+    link = await api(`/api/gateway/links/${encodeURIComponent(slug)}`)
+    $('loading').classList.add('hidden')
+    $('link').classList.remove('hidden')
+    $('product').textContent = link.product_name
+    $('description').textContent = link.description || ''
+    $('amount').textContent = inr(link.amount_paise)
+    $('merchant').textContent = link.merchant_name
+    $('meta').textContent = `${link.settlement_provider} · ${link.state} · ${link.fee_policy}`
+    if (link.photo_url) { $('photo').src = link.photo_url; $('photo').classList.remove('hidden') }
+    if (link.state !== 'OPEN') { $('guest').innerHTML = '<div class="err">This link is no longer open.</div>'; return }
+    if (token) await afterLogin()
+  } catch (e) {
+    $('loading').textContent = 'This payment link could not be loaded: ' + e.message
+  }
+}
+
+async function afterLogin() {
+  $('guest').classList.add('hidden')
+  const me = await api('/api/gateway/me')
+  if (!me.connections.length) {
+    $('identity').classList.remove('hidden')
+    $('ready').classList.add('hidden')
+    return
+  }
+  $('identity').classList.add('hidden')
+  $('ready').classList.remove('hidden')
+  $('wallet').textContent = inr(me.wallet.balance_paise) + ' available'
+}
+
+$('signin').onclick = async () => {
+  try {
+    const r = await api('/api/gateway/login', { method:'POST', body:JSON.stringify({ phone: $('phone').value }) })
+    token = r.token; localStorage.setItem(TOKEN_KEY, token); await afterLogin()
+  } catch (e) { alert(e.message) }
+}
+$('showDemo').onclick = async () => {
+  try {
+    const demo = await api('/api/gateway/demo-identities')
+    $('demoList').textContent = demo.map(d => `${d.provider} · ${d.phone} · ${d.account_ref}`).join('\n')
+    $('demoList').classList.toggle('hidden')
+  } catch (e) { alert(e.message) }
+}
+$('connect').onclick = async () => {
+  try {
+    await api('/api/gateway/connect', { method:'POST', body:JSON.stringify({ provider: $('provider').value, phone: $('identityPhone').value }) })
+    await afterLogin()
+  } catch (e) { alert(e.message) }
+}
+$('pay').onclick = async () => {
+  try {
+    const key = 'amanat_pay_' + slug
+    let idempotencyKey = sessionStorage.getItem(key)
+    if (!idempotencyKey) { idempotencyKey = crypto.randomUUID(); sessionStorage.setItem(key, idempotencyKey) }
+    const result = await api('/api/gateway/pay', { method:'POST', body:JSON.stringify({ slug, idempotency_key: idempotencyKey }) })
+    $('ready').classList.add('hidden')
+    $('result').classList.remove('hidden')
+    $('result').innerHTML = `<div class="ok">Payment settled in sandbox.</div>
+      <pre>${esc(JSON.stringify({
+        receipt_id: result.receipt_id,
+        state: result.payment.state,
+        amount: inr(result.payment.amount_paise),
+        rail_ref: result.payment.rail_ref,
+        platform_fee_paise: result.payment.platform_fee_paise,
+        settlement_state: result.settlement?.state,
+        replayed: !!result.replayed,
+      }, null, 2))}</pre>
+      <p class="muted">Verify at <a href="/api/gateway/payments/${esc(result.receipt_id)}/verify">/api/gateway/payments/${esc(result.receipt_id)}/verify</a></p>`
+  } catch (e) {
+    $('result').classList.remove('hidden')
+    $('result').innerHTML = `<div class="err">${esc(e.message)}</div>`
+  }
+}
+
+load()
+</script>
+</body>
+</html>

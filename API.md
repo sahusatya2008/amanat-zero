@@ -87,6 +87,54 @@ Base URL: `http://127.0.0.1:8811` (configurable with `AMANAT_PORT`).
 | `GET` | `/api/admin/export/:type` | CSV: `mandates`, `charges`, `receipts`, `emandates`, `disputes`, `reconciliation`, `privacy`, `audit` |
 | `POST` | `/api/admin/override` | Records dual-control approvals; moves no funds |
 
+## SNSX Fin System · Amanat Pay Gateway (closed-loop sandbox)
+
+User token header: `x-gateway-token`. Obtain it from register/login. Admin
+visibility uses the normal `x-admin-token` header.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/gateway` | Merchant/customer console: registration, wallet, connections, links, receipts |
+| `GET` | `/pay/:slug` | Hosted payment page for a payment link |
+| `GET` | `/api/gateway/demo-identities` | Local sandbox SNSX/Nadi identities for demo connection |
+| `POST` | `/api/gateway/register` | `{phone, name, role: merchant|customer, email?}` → `{id, user, token, wallet}` |
+| `POST` | `/api/gateway/login` | `{phone}` → existing token |
+| `GET` | `/api/gateway/me` | User, wallet, connections, sandbox notice |
+| `POST` | `/api/gateway/connect` | `{provider: SNSX_BANK|NADI_PAY, phone}` — phone must match local registry |
+| `GET` | `/api/gateway/connections` | Active connections |
+| `POST` | `/api/gateway/connections/:id/disconnect` | Remove a local connection |
+| `POST` | `/api/gateway/topup` | `{amount_paise}` sandbox credits (1–1,000,000) |
+| `GET` | `/api/gateway/ledger` | Wallet ledger for the signed-in user |
+| `POST` | `/api/gateway/links` | Merchant link: `{amount_paise, product_name, description?, photo?, settlement_provider, conditions?, valid_hours?}` |
+| `GET` | `/api/gateway/links` | Merchant's links; customers see open links |
+| `GET` | `/api/gateway/links/:slug` | Public hosted-link view (no token) |
+| `GET` | `/api/gateway/links/:slug/photo` | Product photo bytes (no token) |
+| `GET` | `/api/gateway/links/:id/verify` | Public verification of the platform signature (no token) |
+| `POST` | `/api/gateway/links/:id/close` | Merchant closes their own link |
+| `POST` | `/api/gateway/pay` | `{slug, idempotency_key?}` — pay from sandbox wallet |
+| `GET` | `/api/gateway/payments` | Payer and merchant payment history |
+| `GET` | `/api/gateway/payments/:id/verify` | Public receipt verification (no token) |
+| `POST` | `/api/gateway/payments/:id/refund` | Merchant-only sandbox refund |
+| `GET` | `/api/gateway/analytics` | Merchant totals, provider split, unique payers |
+| `GET` | `/api/admin/gateway/overview` | Gateway counters |
+| `GET` | `/api/admin/gateway/:table` | `users`, `connections`, `links`, `payments`, `settlements`, `events` |
+
+Gateway rules enforced server-side:
+
+- Only phone numbers present in the local `external_identities` registry can be
+  connected. A merchant must have a connection to the provider chosen for a
+  link. A payer must have at least one active connection.
+- Payment is local sandbox credit movement: payer wallet debited, merchant
+  wallet credited, `gateway_settlements` row marked `SETTLED`, rail reference
+  prefixed `SANDBOX-GW-`. No bank, UPI or external app is contacted.
+- Link conditions supported: `single_use`, `require_snsx_identity`,
+  `require_nadi_identity`, `max_payments` with `limit`.
+- Every registration, connection, link, payment and refund appends a row to
+  `gateway_events` (`QUEUED`) for `SNSX_FIN_SYSTEM`, `SNSX_BANK_APP` or
+  `NADI_PAY_APP`. These are local notifications only — nothing is transmitted.
+- The kill switch blocks all gateway payments while leaving reads available.
+- Photos are base64 data URLs, max 2 MB, PNG/JPEG/WebP/GIF only.
+
 ## Signed payload fields
 
 **Mandate** (`AMANAT-MANDATE-v1`): `v, kind, payer, agent_id, parent_id,

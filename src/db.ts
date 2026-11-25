@@ -233,6 +233,111 @@ db.exec(`
     created_at INTEGER NOT NULL,
     closed_at INTEGER
   );
+
+  CREATE TABLE IF NOT EXISTS gateway_users (
+    id TEXT PRIMARY KEY,
+    phone TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    email TEXT,
+    role TEXT NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    state TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS external_identities (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    account_ref TEXT NOT NULL,
+    holder_name TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'ACTIVE',
+    UNIQUE(provider, phone)
+  );
+
+  CREATE TABLE IF NOT EXISTS user_connections (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'ACTIVE',
+    connected_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS gateway_wallets (
+    user_id TEXT PRIMARY KEY,
+    balance_paise INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS gateway_ledger (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    delta_paise INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    ref_type TEXT NOT NULL,
+    ref_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_links (
+    id TEXT PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    merchant_id TEXT NOT NULL,
+    amount_paise INTEGER NOT NULL,
+    product_name TEXT NOT NULL,
+    description TEXT,
+    photo_name TEXT,
+    photo_mime TEXT,
+    photo_data BLOB,
+    settlement_provider TEXT NOT NULL,
+    conditions_json TEXT NOT NULL,
+    state TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER
+  );
+
+  CREATE TABLE IF NOT EXISTS gateway_payments (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    payer_id TEXT NOT NULL,
+    merchant_id TEXT NOT NULL,
+    amount_paise INTEGER NOT NULL,
+    platform_fee_paise INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    account_ref TEXT,
+    state TEXT NOT NULL,
+    rail_ref TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL,
+    settled_at INTEGER
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_gateway_payments_idem
+    ON gateway_payments(idempotency_key) WHERE idempotency_key IS NOT NULL;
+
+  CREATE TABLE IF NOT EXISTS gateway_settlements (
+    id TEXT PRIMARY KEY,
+    payment_id TEXT NOT NULL,
+    merchant_id TEXT NOT NULL,
+    amount_paise INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    account_ref TEXT,
+    state TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS gateway_events (
+    id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    target_app TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'QUEUED',
+    created_at INTEGER NOT NULL
+  );
 `)
 
 export function one<T = any>(sql: string, ...params: any[]): T | null {
@@ -246,4 +351,17 @@ export function many<T = any>(sql: string, ...params: any[]): T[] {
 
 export function run(sql: string, ...params: any[]) {
   return db.prepare(sql).run(...params)
+}
+
+/** Synchronous SQLite transaction; rolls back on any thrown error. */
+export function transaction<T>(fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = fn()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }
