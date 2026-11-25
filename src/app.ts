@@ -27,28 +27,50 @@ import {
   withdrawPrivacyConsent,
 } from './privacy.ts'
 import {
+  archiveProduct,
   closeLink,
   connectIdentity,
+  createApiKey,
+  createCustomer,
   createPaymentLink as createLink,
+  createProduct,
+  createWebhook,
   demoIdentities,
   disconnectIdentity,
+  duplicateLink,
+  exportPaymentsCsv,
   gatewayAdmin,
+  gatewayDashboard,
   gatewayOverview,
+  getCustomer,
   getLinkBySlug,
   getLinkPhoto,
+  getProduct,
+  getProductPhoto,
   ledgerFor,
+  listApiKeys,
   listConnections,
+  listCustomers,
   listLinks,
   listPayments,
+  listPayouts,
+  listProducts,
+  listWebhookDeliveries,
+  listWebhooks,
   loginUser,
   me,
   merchantAnalytics,
   payLink,
+  provisionIdentity,
   refundPayment,
   registerUser,
+  requestPayout,
+  revokeApiKey,
+  simulateWebhook,
   topup,
   verifyLink,
   verifyPayment,
+  webhookEvents,
 } from './gateway.ts'
 
 const PORT = Number(process.env.AMANAT_PORT || 8811)
@@ -116,6 +138,7 @@ export function createServer() {
   const consoleHtml = readFileSync(path.join(process.cwd(), 'public', 'admin.html'))
   const gatewayHtml = readFileSync(path.join(process.cwd(), 'public', 'gateway.html'))
   const payHtml = readFileSync(path.join(process.cwd(), 'public', 'pay.html'))
+  const landingHtml = readFileSync(path.join(process.cwd(), 'public', 'landing.html'))
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', `http://${HOST}`)
@@ -123,7 +146,10 @@ export function createServer() {
       const method = req.method || 'GET'
       let params: string[] | null
 
-      if (method === 'GET' && (p === '/' || p === '/admin')) {
+      if (method === 'GET' && p === '/') {
+        return text(res, 200, landingHtml.toString('utf8'), 'text/html; charset=utf-8')
+      }
+      if (method === 'GET' && p === '/admin') {
         return text(res, 200, consoleHtml.toString('utf8'), 'text/html; charset=utf-8')
       }
       if (method === 'GET' && p === '/gateway') {
@@ -163,6 +189,11 @@ export function createServer() {
         const photo = getLinkPhoto(params[0])
         return text(res, 200, photo.data, photo.mime)
       }
+      if (method === 'GET' && (params = match(p, /^\/api\/gateway\/products\/([^/]+)\/photo$/))) {
+        const photo = getProductPhoto(params[0])
+        return text(res, 200, photo.data, photo.mime)
+      }
+      if (method === 'GET' && p === '/api/gateway/webhook-events') return json(res, 200, webhookEvents())
       if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)$/))) {
         return json(res, 200, getLinkBySlug(params[0]))
       }
@@ -180,23 +211,85 @@ export function createServer() {
       if (p.startsWith('/api/gateway/')) {
         const token = gatewayToken(req, url)
         if (method === 'GET' && p === '/api/gateway/me') return json(res, 200, me(token))
+        if (method === 'GET' && p === '/api/gateway/dashboard') return json(res, 200, gatewayDashboard(token))
+
+        // Identity registry: any phone can be added to the local sandbox.
+        if (method === 'POST' && p === '/api/gateway/identities/provision') {
+          return json(res, 201, provisionIdentity(token, body))
+        }
         if (method === 'GET' && p === '/api/gateway/connections') return json(res, 200, listConnections(token))
         if (method === 'POST' && p === '/api/gateway/connect') return json(res, 201, connectIdentity(token, body))
         if (method === 'POST' && (params = match(p, /^\/api\/gateway\/connections\/([^/]+)\/disconnect$/))) {
           return json(res, 200, disconnectIdentity(token, params[0]))
         }
+
+        // Wallet
         if (method === 'POST' && p === '/api/gateway/topup') return json(res, 200, topup(token, body))
         if (method === 'GET' && p === '/api/gateway/ledger') return json(res, 200, ledgerFor(token))
+
+        // Products and customers
+        if (method === 'POST' && p === '/api/gateway/products') return json(res, 201, createProduct(token, body))
+        if (method === 'GET' && p === '/api/gateway/products') return json(res, 200, listProducts(token))
+        if (method === 'POST' && (params = match(p, /^\/api\/gateway\/products\/([^/]+)\/archive$/))) {
+          return json(res, 200, archiveProduct(token, params[0]))
+        }
+        if (method === 'GET' && (params = match(p, /^\/api\/gateway\/products\/([^/]+)$/))) {
+          return json(res, 200, getProduct(params[0]))
+        }
+        if (method === 'POST' && p === '/api/gateway/customers') return json(res, 201, createCustomer(token, body))
+        if (method === 'GET' && p === '/api/gateway/customers') return json(res, 200, listCustomers(token))
+        if (method === 'GET' && (params = match(p, /^\/api\/gateway\/customers\/([^/]+)$/))) {
+          return json(res, 200, getCustomer(params[0]))
+        }
+
+        // Payment links
         if (method === 'GET' && p === '/api/gateway/links') return json(res, 200, listLinks(token))
         if (method === 'POST' && p === '/api/gateway/links') return json(res, 201, createLink(token, body))
         if (method === 'POST' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)\/close$/))) {
           return json(res, 200, closeLink(token, params[0]))
         }
+        if (method === 'POST' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)\/duplicate$/))) {
+          return json(res, 201, duplicateLink(token, params[0]))
+        }
+
+        // Payments, refunds and exports
         if (method === 'POST' && p === '/api/gateway/pay') return json(res, 200, payLink(token, body))
-        if (method === 'GET' && p === '/api/gateway/payments') return json(res, 200, listPayments(token))
+        if (method === 'GET' && p === '/api/gateway/payments/export.csv') {
+          return text(res, 200, exportPaymentsCsv(token), 'text/csv; charset=utf-8', 'amanat-payments.csv')
+        }
+        if (method === 'GET' && p === '/api/gateway/payments') {
+          return json(res, 200, listPayments(token, {
+            state: url.searchParams.get('state') || undefined,
+            provider: url.searchParams.get('provider') || undefined,
+            q: url.searchParams.get('q') || undefined,
+            limit: url.searchParams.get('limit') || undefined,
+          }))
+        }
         if (method === 'POST' && (params = match(p, /^\/api\/gateway\/payments\/([^/]+)\/refund$/))) {
           return json(res, 200, refundPayment(token, params[0], body.reason || 'merchant refund'))
         }
+
+        // Payouts
+        if (method === 'POST' && p === '/api/gateway/payouts') return json(res, 201, requestPayout(token, body))
+        if (method === 'GET' && p === '/api/gateway/payouts') return json(res, 200, listPayouts(token))
+
+        // Developers: API keys
+        if (method === 'POST' && p === '/api/gateway/api-keys') return json(res, 201, createApiKey(token, body))
+        if (method === 'GET' && p === '/api/gateway/api-keys') return json(res, 200, listApiKeys(token))
+        if (method === 'POST' && (params = match(p, /^\/api\/gateway\/api-keys\/([^/]+)\/revoke$/))) {
+          return json(res, 200, revokeApiKey(token, params[0]))
+        }
+
+        // Developers: webhooks (simulated locally, never called out)
+        if (method === 'POST' && p === '/api/gateway/webhooks') return json(res, 201, createWebhook(token, body))
+        if (method === 'GET' && p === '/api/gateway/webhooks') return json(res, 200, listWebhooks(token))
+        if (method === 'POST' && (params = match(p, /^\/api\/gateway\/webhooks\/([^/]+)\/simulate$/))) {
+          return json(res, 200, simulateWebhook(token, params[0], body))
+        }
+        if (method === 'GET' && (params = match(p, /^\/api\/gateway\/webhooks\/([^/]+)\/deliveries$/))) {
+          return json(res, 200, listWebhookDeliveries(token, params[0]))
+        }
+
         if (method === 'GET' && p === '/api/gateway/analytics') return json(res, 200, merchantAnalytics(token))
       }
 
@@ -314,7 +407,7 @@ export function createServer() {
         requireAdmin(req, url)
         if (method === 'GET' && p === '/api/admin/overview') return json(res, 200, core.overview())
         if (method === 'GET' && p === '/api/admin/gateway/overview') return json(res, 200, gatewayOverview())
-        if (method === 'GET' && (params = match(p, /^\/api\/admin\/gateway\/(users|connections|links|payments|settlements|events)$/))) {
+        if (method === 'GET' && (params = match(p, /^\/api\/admin\/gateway\/(users|connections|identities|products|customers|links|payments|settlements|payouts|api-keys|webhooks|events)$/))) {
           return json(res, 200, gatewayAdmin(params[0] as any))
         }
         if (method === 'GET' && p === '/api/admin/mandates') return json(res, 200, core.listMandates())

@@ -3,168 +3,255 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SNSX Fin System · Amanat Pay Gateway — Sandbox</title>
+<title>SNSX Fin System · Amanat Pay — Merchant Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d192b'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='18' font-weight='700' fill='%233fe0b0' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E" />
 <style>
-  :root {
-    color-scheme: dark;
-    --bg:#07101f; --panel:#101b30; --panel2:#14233d; --line:#27405f;
-    --text:#e9f1ff; --muted:#9db2d0; --mint:#3fe0b0; --gold:#ffcc66; --red:#ff7b8a;
-  }
+  :root { color-scheme:dark; --bg:#07101c; --side:#0a1424; --panel:#0d192b; --panel2:#101f36; --line:#1e3552;
+    --text:#eaf2ff; --muted:#8fa6c6; --mint:#3fe0b0; --mint2:#17b98b; --gold:#ffcc66; --red:#ff7b8a; --blue:#63a9ff }
   * { box-sizing:border-box }
-  body { margin:0; background:radial-gradient(1200px 600px at 10% -10%,#123 0,transparent 60%),var(--bg);
-    color:var(--text); font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; padding:20px; min-height:100vh }
-  a { color:var(--mint) }
-  header { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:16px }
-  .brand { font-size:18px; font-weight:700; letter-spacing:.02em }
-  .brand span { color:var(--mint) }
-  .badge { border:1px solid var(--gold); color:var(--gold); padding:3px 8px; border-radius:999px; font-size:11px }
-  .spacer { flex:1 }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; align-items:start }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px }
-  .panel.wide { grid-column:1/-1 }
-  h2 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.12em; margin:0 0 12px }
-  h3 { font-size:15px; color:var(--mint); margin:0 0 8px }
-  label { display:block; color:var(--muted); font-size:12px; margin:8px 0 4px }
-  input,select,textarea { width:100%; background:#0a1426; border:1px solid var(--line); color:var(--text);
-    padding:9px 10px; border-radius:7px; font:inherit }
-  textarea { min-height:70px; resize:vertical }
-  button { background:var(--mint); color:#04140f; border:0; border-radius:7px; padding:9px 14px; font:inherit;
-    font-weight:700; cursor:pointer; margin:8px 6px 0 0 }
-  button.secondary { background:transparent; color:var(--mint); border:1px solid var(--mint) }
-  button.danger { background:transparent; color:var(--red); border:1px solid var(--red) }
-  button:disabled { opacity:.45; cursor:not-allowed }
-  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:end }
-  .row > * { flex:1; min-width:130px }
-  .row button { flex:0 0 auto }
-  .muted { color:var(--muted); font-size:12px }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; min-height:100vh }
+  a { color:var(--mint); text-decoration:none }
+  button { font:inherit; cursor:pointer }
+  input,select,textarea { width:100%; background:#081222; border:1px solid var(--line); color:var(--text); padding:10px 11px; border-radius:8px; font:inherit }
+  textarea { min-height:74px; resize:vertical }
+  label { display:block; color:var(--muted); font-size:12px; margin:10px 0 5px }
+  .hidden { display:none !important }
+  .muted { color:var(--muted) }
   .ok { color:var(--mint) } .warn { color:var(--gold) } .err { color:var(--red) }
-  pre { white-space:pre-wrap; word-break:break-word; background:#0a1426; border:1px solid var(--line);
-    border-radius:7px; padding:10px; max-height:240px; overflow:auto; font-size:12px }
-  .money { font-size:30px; font-weight:700; color:var(--mint) }
-  .pill { display:inline-block; padding:2px 8px; border:1px solid var(--line); border-radius:999px; font-size:11px; margin:2px }
-  .hidden { display:none }
-  #notice { position:sticky; bottom:0; background:#0a1426ee; border:1px solid var(--line);
-    padding:10px 14px; border-radius:8px; margin-top:16px }
-  .item { border-top:1px solid var(--line); padding:10px 0 }
-  .item:first-child { border-top:0 }
-  .item b { color:var(--text) }
+  .btn { display:inline-flex; align-items:center; gap:7px; border:1px solid transparent; border-radius:8px; padding:9px 14px;
+    font-weight:700; background:linear-gradient(135deg,var(--mint),var(--mint2)); color:#04140f }
+  .btn.ghost { background:#0b1729; border-color:var(--line); color:var(--text) }
+  .btn.soft { background:#0b2a22; border-color:#1f5c49; color:var(--mint) }
+  .btn.danger { background:transparent; border-color:#5b2630; color:var(--red) }
+  .btn.sm { padding:6px 10px; font-size:12px; border-radius:7px }
+  .btn:disabled { opacity:.5; cursor:not-allowed }
+  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:#0a1628; border-radius:999px; padding:5px 11px; font-size:12px }
+  .pill { display:inline-block; border-radius:999px; padding:2px 8px; font-size:11px; border:1px solid var(--line); color:var(--muted) }
+  .pill.settled { border-color:#1f5c49; color:var(--mint); background:#0a2a21 }
+  .pill.refunded { border-color:#5b4a1f; color:var(--gold); background:#2a220b }
+  .pill.closed { border-color:#4a2430; color:var(--red); background:#2a0f15 }
+  .pill.open { border-color:#1f4a6b; color:var(--blue); background:#0a2032 }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px }
+  .card h3 { margin:0 0 4px; font-size:15px }
+  .card p.sub { margin:0 0 14px; color:var(--muted); font-size:12px }
+  .grid { display:grid; gap:14px }
+  .cols-2 { grid-template-columns:1.05fr .95fr }
+  .cols-3 { grid-template-columns:repeat(3,1fr) }
+  .cols-4 { grid-template-columns:repeat(4,1fr) }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:end }
+  .row > * { flex:1; min-width:130px }
+  .row .btn { flex:0 0 auto }
+  table { width:100%; border-collapse:collapse; font-size:12.5px }
+  th { text-align:left; color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.06em;
+    padding:9px 10px; border-bottom:1px solid var(--line) }
+  td { padding:11px 10px; border-bottom:1px solid #14243a; vertical-align:middle }
+  tr:last-child td { border-bottom:0 }
+  .table-wrap { overflow:auto }
+  .empty { color:var(--muted); padding:22px 4px; text-align:center }
+  .toast { position:fixed; right:22px; bottom:22px; z-index:100; display:flex; flex-direction:column; gap:8px }
+  .toast div { background:#0c1b2e; border:1px solid var(--line); border-left:3px solid var(--mint); padding:11px 14px; border-radius:8px;
+    box-shadow:0 12px 40px #0008; max-width:340px; font-size:13px }
+  .toast div.error { border-left-color:var(--red) }
+  /* Auth */
+  .auth { min-height:100vh; display:grid; grid-template-columns:1.05fr .95fr }
+  .auth-left { padding:56px; display:flex; flex-direction:column; justify-content:space-between;
+    background:radial-gradient(800px 500px at 10% 0,#0e3a30 0,transparent 60%),radial-gradient(700px 500px at 90% 100%,#102b4c 0,transparent 60%),#07101c }
+  .auth-brand { font-weight:800; font-size:18px } .auth-brand span { color:var(--mint) }
+  .auth-copy h1 { font-size:clamp(32px,4vw,52px); line-height:1.06; letter-spacing:-.03em; margin:26px 0 14px }
+  .auth-copy p { color:var(--muted); max-width:470px; font-size:16px }
+  .auth-points { display:grid; gap:10px; margin-top:24px; color:var(--muted); font-size:13px }
+  .auth-points b { color:var(--text) }
+  .auth-right { display:flex; align-items:center; justify-content:center; padding:34px; background:#08121f }
+  .auth-box { width:min(430px,100%) }
+  .tabs { display:flex; gap:6px; background:#0a1628; border:1px solid var(--line); border-radius:10px; padding:4px; margin-bottom:18px }
+  .tabs button { flex:1; border:0; background:transparent; color:var(--muted); padding:9px; border-radius:7px; font-weight:700 }
+  .tabs button.on { background:#12283f; color:var(--text) }
+  .demo-box { margin-top:16px; border:1px dashed #2a4466; border-radius:10px; padding:12px; font-size:12px; color:var(--muted) }
+  .demo-box code { color:var(--gold) }
+  /* Shell */
+  .shell { display:grid; grid-template-columns:236px 1fr; min-height:100vh }
+  .side { background:var(--side); border-right:1px solid #12233a; padding:18px 14px; display:flex; flex-direction:column; position:sticky; top:0; height:100vh }
+  .side .brand { font-weight:800; font-size:15px; padding:2px 8px 16px } .side .brand span { color:var(--mint) }
+  .side .mode { margin:0 8px 14px; font-size:10px; letter-spacing:.12em; color:var(--gold); border:1px solid #5c4a1f; background:#2a220b; border-radius:6px; padding:4px 8px; text-align:center }
+  .nav { display:flex; flex-direction:column; gap:3px }
+  .nav button { display:flex; align-items:center; gap:9px; border:0; background:transparent; color:var(--muted); text-align:left;
+    padding:9px 10px; border-radius:8px; font-weight:600; font-size:13px }
+  .nav button:hover { background:#0e1d32; color:var(--text) }
+  .nav button.on { background:#10283f; color:var(--text); box-shadow:inset 2px 0 0 var(--mint) }
+  .nav .ic { width:18px; text-align:center; color:var(--mint) }
+  .side-foot { margin-top:auto; border-top:1px solid #12233a; padding-top:12px }
+  .side-user { display:flex; align-items:center; gap:9px; padding:6px 8px 10px }
+  .avatar { width:30px; height:30px; border-radius:50%; background:#123b31; color:var(--mint); display:grid; place-items:center; font-weight:800; font-size:12px }
+  .side-user b { display:block; font-size:12px } .side-user span { display:block; color:var(--muted); font-size:10px }
+  .main { padding:0 24px 40px; min-width:0 }
+  .topbar { position:sticky; top:0; z-index:5; background:#07101ce6; backdrop-filter:blur(12px); display:flex; align-items:center; gap:12px;
+    padding:16px 0; border-bottom:1px solid #12233a; margin-bottom:20px }
+  .topbar h1 { font-size:19px; margin:0; letter-spacing:-.01em }
+  .topbar .sub { color:var(--muted); font-size:12px; margin-top:2px }
+  .top-actions { margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  .wallet-chip { background:#0b2a22; border:1px solid #1f5c49; color:var(--mint); border-radius:999px; padding:6px 12px; font-weight:700; font-size:12px }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px }
+  .stat .k { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em }
+  .stat .v { font-size:24px; font-weight:800; margin-top:4px; letter-spacing:-.02em }
+  .stat .v.green { color:var(--mint) }
+  .stat .d { color:var(--muted); font-size:11px; margin-top:2px }
+  .chart { display:flex; align-items:flex-end; gap:5px; height:110px; margin-top:14px }
+  .chart i { flex:1; background:linear-gradient(180deg,var(--mint),#0b5142); border-radius:4px 4px 0 0; min-height:3px; opacity:.9 }
+  .chart-labels { display:flex; gap:5px; margin-top:6px; color:var(--muted); font-size:9px }
+  .chart-labels span { flex:1; text-align:center; overflow:hidden; white-space:nowrap }
+  .checklist { display:grid; gap:8px }
+  .check { display:flex; align-items:center; gap:9px; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font-size:12.5px }
+  .check .dot { width:18px; height:18px; border-radius:50%; display:grid; place-items:center; background:#12283f; color:var(--muted); font-size:10px }
+  .check.done .dot { background:#0b2a22; color:var(--mint) }
+  .check a { margin-left:auto; font-size:11px }
+  .list { display:flex; flex-direction:column; gap:10px }
+  .item { border:1px solid var(--line); border-radius:10px; padding:12px; background:#0b1729 }
+  .item .top { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+  .item .top b { font-size:13px }
+  .item .meta { color:var(--muted); font-size:11.5px; margin-top:3px }
+  .item .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:9px }
+  .grid-products { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px }
+  .product { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#0b1729 }
+  .product img { width:100%; height:120px; object-fit:cover; display:block; background:#081222 }
+  .product .body { padding:12px }
+  .product .body b { display:block; font-size:13px }
+  .product .body .amt { color:var(--mint); font-weight:800; margin-top:3px }
+  pre { white-space:pre-wrap; word-break:break-word; background:#081222; border:1px solid var(--line); border-radius:8px;
+    padding:11px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; max-height:260px; overflow:auto }
   code { color:var(--gold) }
+  .kv { display:grid; grid-template-columns:150px 1fr; gap:6px 12px; font-size:13px }
+  .kv dt { color:var(--muted) } .kv dd { margin:0 }
+  .file-note { color:var(--muted); font-size:11px; margin-top:4px }
+  .divider { border-top:1px solid #12233a; margin:16px 0 }
+  @media (max-width:1100px) { .cols-4 { grid-template-columns:1fr 1fr } .cols-3 { grid-template-columns:1fr 1fr } }
+  @media (max-width:900px) {
+    .shell { grid-template-columns:1fr }
+    .side { position:static; height:auto; flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px }
+    .side .brand { padding:4px 8px } .side .mode { margin:0 } .nav { flex-direction:row; flex-wrap:wrap; margin-left:auto } .side-foot { margin:0; border:0; padding:0 }
+    .cols-2,.cols-3 { grid-template-columns:1fr }
+    .auth { grid-template-columns:1fr } .auth-left { display:none }
+  }
+  @media (max-width:620px) { .cols-4 { grid-template-columns:1fr } .main { padding:0 14px 30px } }
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">SNSX <span>Fin System</span> · Amanat Pay Gateway</div>
-  <span class="badge">SANDBOX · NO REAL MONEY</span>
-  <div class="spacer"></div>
-  <a href="/admin">Operator console</a>
-  <a href="/health">Health</a>
-</header>
 
-<div id="auth" class="panel">
-  <h2>Register or sign in</h2>
-  <div class="grid">
-    <div>
-      <h3>Create account</h3>
-      <label>Full name</label><input id="regName" placeholder="Merchant or customer name" />
-      <label>Phone (must match your SNSX Bank / Nadi Pay sandbox identity to connect)</label>
-      <input id="regPhone" placeholder="+919900000002" />
-      <label>Email (optional)</label><input id="regEmail" placeholder="you@example.com" />
-      <label>Role</label>
-      <select id="regRole"><option value="merchant">Merchant — collect payments</option><option value="customer">Customer — pay links</option></select>
-      <button id="register">Register</button>
+<!-- ============================== AUTH ============================== -->
+<div id="authView" class="auth">
+  <div class="auth-left">
+    <div class="auth-brand">SNSX <span>Fin System</span> · Amanat Pay</div>
+    <div class="auth-copy">
+      <h1>Your payments.<br/>Your rules.</h1>
+      <p>A complete closed-loop gateway for SNSX Bank and Nadi Pay identities. Payment links, hosted checkout, products, customers, payouts, analytics and developer tools.</p>
+      <div class="auth-points">
+        <div><b>0% Amanat platform fee on UPI</b> — partner MDR disclosed separately when live.</div>
+        <div><b>Signed receipts</b> — every payment is independently verifiable.</div>
+        <div><b>Sandbox only</b> — no real money, no live bank API, no approval claim.</div>
+      </div>
     </div>
-    <div>
-      <h3>Sign in</h3>
-      <label>Registered phone</label><input id="loginPhone" placeholder="+919900000002" />
-      <button id="login" class="secondary">Get my token</button>
-      <p class="muted">Your token is stored only in this browser's local storage. It is not a bank credential.</p>
-    </div>
+    <div class="muted" style="font-size:11px">© 2026 Satya Narayan Sahu. All rights reserved. No license granted.</div>
   </div>
-</div>
-
-<div id="app" class="hidden">
-  <div class="grid">
-    <div>
-      <div class="panel">
-        <h2>Session</h2>
-        <div id="who"></div>
-        <button id="logout" class="danger">Sign out</button>
+  <div class="auth-right">
+    <div class="auth-box">
+      <div class="tabs">
+        <button id="tabRegister" class="on">Create account</button>
+        <button id="tabLogin">Sign in</button>
       </div>
 
-      <div class="panel">
-        <h2>Wallet · sandbox credits</h2>
-        <div class="money" id="balance">₹0.00</div>
-        <p class="muted">No real money. Credits exist only inside this gateway.</p>
-        <div class="row">
-          <input id="topupAmount" type="number" min="1" max="1000000" value="100000" placeholder="paise" />
-          <button id="topup">Add sandbox credits</button>
-        </div>
+      <div id="registerPane">
+        <label>Full name</label><input id="regName" placeholder="Satya Narayan Sahu" />
+        <label>Business name (merchants)</label><input id="regBusiness" placeholder="SNSX Demo Store" />
+        <label>Phone</label><input id="regPhone" placeholder="+919900000002" />
+        <label>Email (optional)</label><input id="regEmail" placeholder="you@example.com" />
+        <label>Account type</label>
+        <select id="regRole"><option value="merchant">Merchant — collect payments</option><option value="customer">Customer — pay links</option></select>
+        <button class="btn" id="registerBtn" style="width:100%; justify-content:center; margin-top:16px">Create sandbox account</button>
+        <p class="muted" style="font-size:11px">New accounts receive ₹5,000 in sandbox credits. No real money.</p>
       </div>
 
-      <div class="panel">
-        <h2>Connected settlement identities</h2>
-        <p class="muted">Only a phone that already exists in the local SNSX Bank / Nadi Pay sandbox registry can be connected. No external app is contacted.</p>
-        <div id="connections"></div>
-        <label>Provider</label>
-        <select id="connProvider"><option value="SNSX_BANK">SNSX Bank</option><option value="NADI_PAY">Nadi Pay</option></select>
-        <label>Registered phone</label><input id="connPhone" placeholder="+919900000002" />
-        <button id="connect">Connect identity</button>
-        <button id="showDemo" class="secondary">Show sandbox identities</button>
-        <div id="demoList" class="hidden"></div>
-      </div>
-    </div>
-
-    <div>
-      <div class="panel" id="linkPanel">
-        <h2>Create a payment link</h2>
-        <label>Amount to receive (₹)</label><input id="linkAmount" type="number" min="1" step="0.01" value="499.00" />
-        <label>Product / service name</label><input id="linkProduct" placeholder="e.g. Design consultation" />
-        <label>Description</label><textarea id="linkDescription" placeholder="What the customer is paying for"></textarea>
-        <label>Product photo (optional, PNG/JPEG/WebP/GIF, max 2 MB)</label><input id="linkPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
-        <label>Settlement identity</label><select id="linkProvider"></select>
-        <label>Valid for (hours)</label><input id="linkHours" type="number" min="1" value="168" />
-        <label>Link rules</label>
-        <label><input type="checkbox" id="condSingle" style="width:auto" /> Single use — closes after first payment</label>
-        <label><input type="checkbox" id="condSnsx" style="width:auto" /> Payer must have SNSX Bank identity</label>
-        <label><input type="checkbox" id="condNadi" style="width:auto" /> Payer must have Nadi Pay identity</label>
-        <button id="createLink">Generate payment link</button>
-        <div id="createdLink"></div>
+      <div id="loginPane" class="hidden">
+        <label>Registered phone</label><input id="loginPhone" placeholder="+919900000002" />
+        <button class="btn" id="loginBtn" style="width:100%; justify-content:center; margin-top:16px">Sign in</button>
+        <p class="muted" style="font-size:11px">Sign-in is phone-based in this sandbox. No password, OTP or bank credential is used.</p>
       </div>
 
-      <div class="panel">
-        <h2>Merchant analytics</h2>
-        <pre id="analytics">—</pre>
-      </div>
-    </div>
-
-    <div>
-      <div class="panel">
-        <h2>Payment links</h2>
-        <div id="links">—</div>
-      </div>
-      <div class="panel">
-        <h2>Payments &amp; receipts</h2>
-        <div id="payments">—</div>
-      </div>
-      <div class="panel">
-        <h2>Wallet ledger</h2>
-        <pre id="ledger">—</pre>
+      <div class="demo-box">
+        Demo identities: <code>+919900000001/2</code> (SNSX Bank) · <code>+919910000001/2</code> (Nadi Pay).
+        Any other phone is added to the local registry when you connect it.
       </div>
     </div>
   </div>
 </div>
 
-<div id="notice">Sandbox only · SNSX Fin System · Amanat Pay Gateway · 0% Amanat platform fee on UPI-shaped payments · No RBI/NPCI approval claim.</div>
+<!-- ============================== APP ============================== -->
+<div id="appView" class="shell hidden">
+  <aside class="side">
+    <div class="brand">SNSX <span>Fin System</span><br/><span style="color:var(--muted);font-weight:500;font-size:11px">Amanat Pay Gateway</span></div>
+    <div class="mode">TEST MODE · SANDBOX</div>
+    <nav class="nav" id="nav">
+      <button data-view="overview" class="on"><span class="ic">◈</span> Overview</button>
+      <button data-view="transactions"><span class="ic">⇄</span> Transactions</button>
+      <button data-view="links"><span class="ic">↗</span> Payment links</button>
+      <button data-view="products"><span class="ic">▣</span> Products</button>
+      <button data-view="customers"><span class="ic">☺</span> Customers</button>
+      <button data-view="payouts"><span class="ic">⇩</span> Payouts</button>
+      <button data-view="reports"><span class="ic">▤</span> Reports</button>
+      <button data-view="developers"><span class="ic">⌘</span> Developers</button>
+      <button data-view="settings"><span class="ic">⚙</span> Settings</button>
+    </nav>
+    <div class="side-foot">
+      <div class="side-user">
+        <div class="avatar" id="avatar">A</div>
+        <div><b id="sideName">—</b><span id="sideRole">—</span></div>
+      </div>
+      <button class="btn ghost sm" id="logout" style="width:100%; justify-content:center">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="viewTitle">Overview</h1>
+        <div class="sub" id="viewSub">Sandbox workspace</div>
+      </div>
+      <div class="top-actions">
+        <span class="wallet-chip" id="walletChip">₹0.00</span>
+        <button class="btn ghost sm" id="refreshBtn">Refresh</button>
+        <a class="btn soft sm" href="/" target="_blank">Storefront</a>
+      </div>
+    </div>
+    <div id="viewRoot"></div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script>
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
 const $ = (id) => document.getElementById(id)
 const TOKEN_KEY = 'amanat_gateway_token'
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const inr = (paise) => '₹' + (Number(paise || 0) / 100).toFixed(2)
-const when = (ts) => ts ? new Date(ts).toLocaleString() : '—'
+const money = (paise) => '₹' + (Number(paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const compact = (paise) => '₹' + (Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 })
+const dt = (ts) => ts ? new Date(ts).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
+const day = (ts) => ts ? new Date(ts).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—'
+const short = (v, n = 14) => v ? String(v).slice(0, n) + '…' : '—'
+const statePill = (s) => `<span class="pill ${String(s).toLowerCase()}">${esc(s)}</span>`
 
 let token = localStorage.getItem(TOKEN_KEY) || ''
-let profile = null
+let state = { me: null, dash: null, links: [], payments: [], products: [], customers: [], payouts: [], keys: [], hooks: [], demo: [] }
+let currentView = 'overview'
+let customerDetail = null
+
+function toast(message, kind = 'ok') {
+  const node = document.createElement('div')
+  if (kind === 'error') node.className = 'error'
+  node.textContent = message
+  $('toast').appendChild(node)
+  setTimeout(() => node.remove(), 4200)
+}
 
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) }
@@ -172,153 +259,740 @@ async function api(path, options = {}) {
   if (token) headers['x-gateway-token'] = token
   const res = await fetch(path, { ...options, headers })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`)
+  if (!res.ok) throw new Error(data?.error?.message || ('HTTP ' + res.status))
   return data
 }
 
-function say(id, html, cls = '') { $(id).innerHTML = `<div class="${cls}">${html}</div>` }
+function photoToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (file.size > 2 * 1024 * 1024) return reject(new Error('Photo must be 2 MB or smaller'))
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(new Error('Could not read photo'))
+    reader.readAsDataURL(file)
+  })
+}
 
-async function refresh() {
-  if (!token) { $('auth').classList.remove('hidden'); $('app').classList.add('hidden'); return }
+function copyText(text) {
+  navigator.clipboard?.writeText(text)
+  toast('Copied to clipboard')
+}
+
+function connectionOptions(selected) {
+  const conns = state.me?.connections || []
+  return conns.map((c) => `<option value="${esc(c.provider)}" ${c.provider === selected ? 'selected' : ''}>${esc(c.provider_label || c.provider)} · ${esc(c.account_ref_masked)}</option>`).join('')
+}
+
+/* ------------------------------------------------------------------ */
+/* Auth                                                               */
+/* ------------------------------------------------------------------ */
+$('tabRegister').onclick = () => {
+  $('tabRegister').classList.add('on'); $('tabLogin').classList.remove('on')
+  $('registerPane').classList.remove('hidden'); $('loginPane').classList.add('hidden')
+}
+$('tabLogin').onclick = () => {
+  $('tabLogin').classList.add('on'); $('tabRegister').classList.remove('on')
+  $('loginPane').classList.remove('hidden'); $('registerPane').classList.add('hidden')
+}
+$('registerBtn').onclick = async () => {
   try {
-    const me = await api('/api/gateway/me')
-    profile = me.user
-    $('auth').classList.add('hidden')
-    $('app').classList.remove('hidden')
-    $('who').innerHTML = `<b>${esc(me.user.name)}</b> <span class="pill">${esc(me.user.role)}</span>
-      <span class="pill">${esc(me.user.phone_masked)}</span><br><span class="muted">token: <code>${esc(token.slice(0, 12))}…</code></span>`
-    $('balance').textContent = inr(me.wallet.balance_paise)
+    const result = await api('/api/gateway/register', { method: 'POST', body: JSON.stringify({
+      name: $('regName').value, business_name: $('regBusiness').value || null,
+      phone: $('regPhone').value, email: $('regEmail').value || null, role: $('regRole').value,
+    }) })
+    token = result.token; localStorage.setItem(TOKEN_KEY, token)
+    await boot()
+  } catch (e) { toast(e.message, 'error') }
+}
+$('loginBtn').onclick = async () => {
+  try {
+    const result = await api('/api/gateway/login', { method: 'POST', body: JSON.stringify({ phone: $('loginPhone').value }) })
+    token = result.token; localStorage.setItem(TOKEN_KEY, token)
+    await boot()
+  } catch (e) { toast(e.message, 'error') }
+}
+$('logout').onclick = () => { token = ''; localStorage.removeItem(TOKEN_KEY); location.reload() }
 
-    const demo = await api('/api/gateway/demo-identities')
-    $('demoList').innerHTML = demo.map(d => `${esc(d.provider)} · ${esc(d.phone)} · ${esc(d.account_ref)} — ${esc(d.holder_name)}`).join('<br>')
+/* ------------------------------------------------------------------ */
+/* Data loading                                                       */
+/* ------------------------------------------------------------------ */
+async function loadAll() {
+  state.me = await api('/api/gateway/me')
+  state.demo = await api('/api/gateway/demo-identities').catch(() => [])
+  const merchant = state.me.user.role === 'merchant'
+  const calls = [
+    api('/api/gateway/links').then((v) => state.links = v).catch(() => state.links = []),
+    api('/api/gateway/payments').then((v) => state.payments = v).catch(() => state.payments = []),
+    api('/api/gateway/payouts').then((v) => state.payouts = v).catch(() => state.payouts = []),
+  ]
+  if (merchant) {
+    calls.push(
+      api('/api/gateway/dashboard').then((v) => state.dash = v).catch(() => state.dash = null),
+      api('/api/gateway/products').then((v) => state.products = v).catch(() => state.products = []),
+      api('/api/gateway/customers').then((v) => state.customers = v).catch(() => state.customers = []),
+      api('/api/gateway/api-keys').then((v) => state.keys = v).catch(() => state.keys = []),
+      api('/api/gateway/webhooks').then((v) => state.hooks = v).catch(() => state.hooks = []),
+    )
+  }
+  await Promise.all(calls)
+}
 
-    const conns = await api('/api/gateway/connections')
-    $('connections').innerHTML = conns.length ? conns.map(c =>
-      `<div class="item"><b>${esc(c.provider)}</b> <span class="pill">${esc(c.account_ref_masked)}</span>
-       <span class="muted">${esc(c.holder_name)}</span>
-       <button class="danger" data-disconnect="${esc(c.id)}">Disconnect</button></div>`).join('')
-      : '<p class="warn">No identity connected. Merchants cannot create links and customers cannot pay until one is connected.</p>'
-    document.querySelectorAll('[data-disconnect]').forEach(b => b.onclick = async () => {
-      try { await api(`/api/gateway/connections/${b.dataset.disconnect}/disconnect`, { method:'POST', body:'{}' }); await refresh() }
-      catch (e) { alert(e.message) }
-    })
-
-    const providers = [...new Set(conns.map(c => c.provider))]
-    const sel = $('linkProvider'), keep = sel.value
-    sel.innerHTML = providers.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')
-    if (providers.includes(keep)) sel.value = keep
-    $('linkPanel').classList.toggle('hidden', profile.role !== 'merchant')
-
-    const links = await api('/api/gateway/links')
-    $('links').innerHTML = links.length ? links.map(l => {
-      const url = location.origin + '/pay/' + esc(l.slug)
-      return `<div class="item"><b>${esc(l.product_name)}</b> — ${inr(l.amount_paise)}
-        <span class="pill">${esc(l.state)}</span><span class="pill">${esc(l.settlement_provider)}</span>
-        <div class="muted"><a href="${url}" target="_blank">${esc(url)}</a></div>
-        <div class="muted">${esc(l.description || '')} · expires ${when(l.expires_at)} · ${esc(l.conditions.map(c => c.type).join(', ') || 'no rules')}</div>
-        <button class="secondary" data-copy="${esc(l.slug)}">Copy link</button>
-        <button class="secondary" data-verifylink="${esc(l.id)}">Verify signature</button>
-        ${l.state === 'OPEN' ? `<button class="danger" data-closelink="${esc(l.id)}">Close</button>` : ''}
-        </div>`
-    }).join('') : '<p class="muted">No links yet.</p>'
-    document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
-      navigator.clipboard?.writeText(location.origin + '/pay/' + b.dataset.copy)
-      b.textContent = 'Copied'
-    })
-    document.querySelectorAll('[data-closelink]').forEach(b => b.onclick = async () => {
-      try { await api(`/api/gateway/links/${b.dataset.closelink}/close`, { method:'POST', body:'{}' }); await refresh() }
-      catch (e) { alert(e.message) }
-    })
-    document.querySelectorAll('[data-verifylink]').forEach(b => b.onclick = async () => {
-      try { alert(JSON.stringify(await api(`/api/gateway/links/${b.dataset.verifylink}/verify`), null, 2)) }
-      catch (e) { alert(e.message) }
-    })
-
-    const payments = await api('/api/gateway/payments')
-    $('payments').innerHTML = payments.length ? payments.map(p =>
-      `<div class="item"><b>${esc(p.product_name)}</b> — ${inr(p.amount_paise)}
-       <span class="pill">${esc(p.state)}</span><span class="muted">${esc(p.provider)} · ${when(p.created_at)}</span>
-       <div class="muted">ref <code>${esc(p.rail_ref)}</code></div>
-       <button class="secondary" data-verifypay="${esc(p.id)}">Verify receipt</button>
-       ${profile.role === 'merchant' && p.state === 'SETTLED' ? `<button class="danger" data-refund="${esc(p.id)}">Refund</button>` : ''}
-       </div>`).join('') : '<p class="muted">No payments yet.</p>'
-    document.querySelectorAll('[data-verifypay]').forEach(b => b.onclick = async () => {
-      try { alert(JSON.stringify(await api(`/api/gateway/payments/${b.dataset.verifypay}/verify`), null, 2)) }
-      catch (e) { alert(e.message) }
-    })
-    document.querySelectorAll('[data-refund]').forEach(b => b.onclick = async () => {
-      if (!confirm('Refund this sandbox payment?')) return
-      try { await api(`/api/gateway/payments/${b.dataset.refund}/refund`, { method:'POST', body:JSON.stringify({ reason:'merchant console' }) }); await refresh() }
-      catch (e) { alert(e.message) }
-    })
-
-    $('ledger').textContent = (await api('/api/gateway/ledger')).map(l =>
-      `${when(l.created_at)} ${l.delta_paise >= 0 ? '+' : ''}${inr(l.delta_paise)} ${l.reason}`).join('\n') || '—'
-    $('analytics').textContent = profile.role === 'merchant'
-      ? JSON.stringify(await api('/api/gateway/analytics'), null, 2) : 'Merchant role only.'
+async function boot() {
+  if (!token) { $('authView').classList.remove('hidden'); $('appView').classList.add('hidden'); return }
+  try {
+    await loadAll()
   } catch (e) {
-    if (/token/.test(e.message)) { token = ''; localStorage.removeItem(TOKEN_KEY); await refresh(); return }
-    console.error(e)
+    token = ''; localStorage.removeItem(TOKEN_KEY)
+    $('authView').classList.remove('hidden'); $('appView').classList.add('hidden')
+    toast(e.message, 'error'); return
+  }
+  $('authView').classList.add('hidden'); $('appView').classList.remove('hidden')
+  const user = state.me.user
+  $('sideName').textContent = user.business_name || user.name
+  $('sideRole').textContent = user.role + ' · ' + user.kyc_state
+  $('avatar').textContent = (user.name || 'A').slice(0, 1).toUpperCase()
+  $('walletChip').textContent = money(state.me.wallet.balance_paise) + ' sandbox'
+  render(currentView)
+}
+
+async function reload() {
+  try { await loadAll(); render(currentView) } catch (e) { toast(e.message, 'error') }
+}
+
+/* ------------------------------------------------------------------ */
+/* Navigation                                                         */
+/* ------------------------------------------------------------------ */
+$('nav').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-view]')
+  if (!button) return
+  currentView = button.dataset.view
+  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b === button))
+  render(currentView)
+})
+$('refreshBtn').onclick = reload
+
+const TITLES = {
+  overview: ['Overview', 'Your sandbox business at a glance'],
+  transactions: ['Transactions', 'Every payment, refund and receipt'],
+  links: ['Payment links', 'Create and share hosted checkout links'],
+  products: ['Products', 'Reusable catalogue items for links'],
+  customers: ['Customers', 'Your merchant customer directory'],
+  payouts: ['Payouts', 'Move sandbox balance to a settlement identity'],
+  reports: ['Reports', 'Collections, providers and daily performance'],
+  developers: ['Developers', 'API keys, webhooks and integration docs'],
+  settings: ['Settings', 'Profile, identities and sandbox controls'],
+}
+
+function render(view) {
+  const [title, sub] = TITLES[view] || TITLES.overview
+  $('viewTitle').textContent = title
+  $('viewSub').textContent = sub
+  const root = $('viewRoot')
+  const merchant = state.me?.user.role === 'merchant'
+  if (!merchant && ['products', 'customers', 'payouts', 'reports', 'developers'].includes(view)) {
+    root.innerHTML = `<div class="card"><h3>Merchant account required</h3><p class="sub">This section is only available to merchant accounts.</p></div>`
+    return
+  }
+  root.innerHTML = ({
+    overview: viewOverview, transactions: viewTransactions, links: viewLinks, products: viewProducts,
+    customers: viewCustomers, payouts: viewPayouts, reports: viewReports, developers: viewDevelopers, settings: viewSettings,
+  })[view]()
+  bind(view)
+}
+
+/* ------------------------------------------------------------------ */
+/* Overview                                                           */
+/* ------------------------------------------------------------------ */
+function viewOverview() {
+  const dash = state.dash
+  const customer = state.me.user.role === 'customer'
+  if (customer) {
+    const paid = state.payments.filter((p) => p.payer_id === state.me.user.id)
+    return `
+      <div class="grid cols-3">
+        <div class="stat"><div class="k">Sandbox wallet</div><div class="v green">${money(state.me.wallet.balance_paise)}</div><div class="d">No real money</div></div>
+        <div class="stat"><div class="k">Payments made</div><div class="v">${paid.length}</div><div class="d">Across all merchants</div></div>
+        <div class="stat"><div class="k">Connected identities</div><div class="v">${state.me.connections.length}</div><div class="d">SNSX Bank / Nadi Pay</div></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Your payments</h3><p class="sub">Receipts are publicly verifiable.</p>
+        ${paymentsTable(paid, false)}
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Quick links</h3>
+        <div class="row" style="margin-top:8px">
+          <a class="btn soft" href="/gateway" onclick="return false">You are here</a>
+          <button class="btn ghost" data-goto="settings">Manage identities</button>
+        </div>
+      </div>`
+  }
+  if (!dash) return `<div class="card">Dashboard unavailable. <button class="btn ghost sm" id="reloadDash">Retry</button></div>`
+  const a = dash.analytics
+  const max = Math.max(1, ...dash.daily.map((d) => d.paise))
+  const bars = dash.daily.map((d) => `<i title="${d.date}: ${money(d.paise)}" style="height:${Math.max(3, Math.round((d.paise / max) * 100))}%"></i>`).join('')
+  const labels = dash.daily.map((d) => `<span>${day(d.date)}</span>`).join('')
+  const checks = [
+    ['account_created', 'Account created', null],
+    ['identity_connected', 'Connect a settlement identity', 'settings'],
+    ['first_link', 'Create your first payment link', 'links'],
+    ['first_payment', 'Receive a sandbox payment', 'transactions'],
+    ['api_key', 'Create a test API key', 'developers'],
+    ['webhook', 'Add a webhook endpoint', 'developers'],
+  ]
+  const done = checks.filter(([k]) => dash.onboarding[k]).length
+  return `
+    <div class="grid cols-4">
+      <div class="stat"><div class="k">Net collected</div><div class="v green">${money(a.net_settled_paise)}</div><div class="d">${a.payments} payments</div></div>
+      <div class="stat"><div class="k">Success rate</div><div class="v">${a.success_rate}%</div><div class="d">${a.unique_payers} unique payers</div></div>
+      <div class="stat"><div class="k">Avg ticket</div><div class="v">${money(a.avg_ticket_paise)}</div><div class="d">${a.links_created} links created</div></div>
+      <div class="stat"><div class="k">Refunded</div><div class="v">${money(a.refunded_paise)}</div><div class="d">Platform fee ${money(a.platform_fee_paise)}</div></div>
+    </div>
+    <div class="grid cols-2" style="margin-top:14px">
+      <div class="card">
+        <h3>Collections · last 14 days</h3><p class="sub">Settled sandbox volume per day</p>
+        <div class="chart">${bars}</div>
+        <div class="chart-labels">${labels}</div>
+      </div>
+      <div class="card">
+        <h3>Onboarding · ${done}/${checks.length}</h3><p class="sub">Finish these to use the full gateway</p>
+        <div class="checklist">
+          ${checks.map(([k, label, view]) => `<div class="check ${dash.onboarding[k] ? 'done' : ''}">
+            <span class="dot">${dash.onboarding[k] ? '✓' : '•'}</span><span>${label}</span>
+            ${!dash.onboarding[k] && view ? `<a href="#" data-goto="${view}">Open</a>` : ''}</div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="grid cols-2" style="margin-top:14px">
+      <div class="card">
+        <h3>Recent payments</h3><p class="sub">Latest settled and refunded transactions</p>
+        ${paymentsTable(dash.recent_payments, false)}
+      </div>
+      <div class="card">
+        <h3>Top links</h3><p class="sub">By collected volume</p>
+        ${dash.top_links.length ? dash.top_links.map((l) => `<div class="item" style="margin-bottom:8px">
+          <div class="top"><b>${esc(l.product_name)}</b> ${statePill(l.state)}</div>
+          <div class="meta">${money(l.collected_paise)} collected · ${l.paid_count} payments · ${esc(l.settlement_provider)}</div>
+          <div class="acts"><a class="btn soft sm" href="/pay/${esc(l.slug)}" target="_blank">Open checkout</a></div>
+        </div>`).join('') : '<div class="empty">No links yet</div>'}
+      </div>
+    </div>`
+}
+
+/* ------------------------------------------------------------------ */
+/* Transactions                                                       */
+/* ------------------------------------------------------------------ */
+function paymentsTable(rows, actions = true) {
+  if (!rows.length) return '<div class="empty">No payments yet</div>'
+  return `<div class="table-wrap"><table>
+    <thead><tr><th>Payment</th><th>Product</th><th>Amount</th><th>Provider</th><th>State</th><th>Created</th>${actions ? '<th></th>' : ''}</tr></thead>
+    <tbody>${rows.map((p) => `<tr>
+      <td><code>${esc(short(p.id, 18))}</code><div class="muted" style="font-size:10px">${esc(short(p.rail_ref, 22))}</div></td>
+      <td>${esc(p.product_name || '—')}</td>
+      <td>${money(p.amount_paise)}</td>
+      <td>${esc(p.provider)}</td>
+      <td>${statePill(p.state)}</td>
+      <td class="muted">${dt(p.created_at)}</td>
+      ${actions ? `<td><div style="display:flex;gap:5px;flex-wrap:wrap">
+        <button class="btn ghost sm" data-verify="${esc(p.id)}">Verify</button>
+        ${state.me.user.role === 'merchant' && p.state === 'SETTLED' ? `<button class="btn danger sm" data-refund="${esc(p.id)}">Refund</button>` : ''}
+      </div></td>` : ''}
+    </tr>`).join('')}</tbody></table></div>`
+}
+
+function viewTransactions() {
+  const rows = state.payments
+  return `
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <div><label>Search</label><input id="txQ" placeholder="payment id, rail ref or product" /></div>
+        <div><label>State</label><select id="txState"><option value="">All</option><option>SETTLED</option><option>REFUNDED</option></select></div>
+        <div><label>Provider</label><select id="txProvider"><option value="">All</option><option>SNSX_BANK</option><option>NADI_PAY</option></select></div>
+        <button class="btn ghost" id="txApply">Apply</button>
+        <a class="btn soft" href="/api/gateway/payments/export.csv?gateway_token=${encodeURIComponent(token)}" download>Export CSV</a>
+      </div>
+      <div id="txTable">${paymentsTable(rows, true)}</div>
+    </div>`
+}
+
+/* ------------------------------------------------------------------ */
+/* Payment links                                                      */
+/* ------------------------------------------------------------------ */
+function viewLinks() {
+  const merchant = state.me.user.role === 'merchant'
+  const form = merchant ? `
+    <div class="card">
+      <h3>Create payment link</h3><p class="sub">Fixed amount, optional photo and rules</p>
+      <label>Product template (optional)</label>
+      <select id="linkProduct"><option value="">— none —</option>${state.products.filter((p) => p.state === 'ACTIVE').map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · ${money(p.amount_paise)}</option>`).join('')}</select>
+      <label>Customer (optional)</label>
+      <select id="linkCustomer"><option value="">— none —</option>${state.customers.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.phone ? ' · ' + esc(c.phone) : ''}</option>`).join('')}</select>
+      <label>Amount (₹)</label><input id="linkAmount" type="number" min="1" step="0.01" value="499.00" />
+      <label>Product / service name</label><input id="linkName" placeholder="Design consultation" />
+      <label>Description</label><textarea id="linkDescription" placeholder="What the customer is paying for"></textarea>
+      <label>Photo (optional, max 2 MB)</label><input id="linkPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+      <div class="file-note" id="photoNote">PNG, JPEG, WebP or GIF</div>
+      <label>Settlement identity</label><select id="linkProvider">${connectionOptions()}</select>
+      <label>Valid for (hours)</label><input id="linkHours" type="number" min="1" value="168" />
+      <label>Rules</label>
+      <label><input type="checkbox" id="condSingle" style="width:auto" /> Single use</label>
+      <label><input type="checkbox" id="condSnsx" style="width:auto" /> Payer must have SNSX Bank identity</label>
+      <label><input type="checkbox" id="condNadi" style="width:auto" /> Payer must have Nadi Pay identity</label>
+      <button class="btn" id="createLinkBtn" style="width:100%;justify-content:center;margin-top:12px">Generate link</button>
+      <div id="createdLink"></div>
+    </div>` : ''
+  const list = state.links.length ? state.links.map((l) => `<div class="item">
+      <div class="top"><b>${esc(l.product_name)}</b> ${statePill(l.state)} <span class="pill">${esc(l.settlement_provider)}</span></div>
+      <div class="meta">${money(l.amount_paise)} · ${esc(l.description || 'No description')} · expires ${dt(l.expires_at)}</div>
+      <div class="meta">${l.conditions.length ? l.conditions.map((c) => `<span class="pill">${esc(c.type)}</span>`).join(' ') : '<span class="pill">no rules</span>'}</div>
+      <div class="acts">
+        <a class="btn soft sm" href="/pay/${esc(l.slug)}" target="_blank">Open</a>
+        <button class="btn ghost sm" data-copy="${esc(location.origin + '/pay/' + l.slug)}">Copy</button>
+        <button class="btn ghost sm" data-verifylink="${esc(l.id)}">Verify</button>
+        <button class="btn ghost sm" data-duplicate="${esc(l.id)}">Duplicate</button>
+        ${l.state === 'OPEN' ? `<button class="btn danger sm" data-closelink="${esc(l.id)}">Close</button>` : ''}
+      </div>
+    </div>`).join('') : '<div class="empty">No links yet</div>'
+  return `<div class="grid ${merchant ? 'cols-2' : ''}">
+    ${form}
+    <div class="card"><h3>Your links</h3><p class="sub">${state.links.length} total</p><div class="list">${list}</div></div>
+  </div>`
+}
+
+/* ------------------------------------------------------------------ */
+/* Products                                                           */
+/* ------------------------------------------------------------------ */
+function viewProducts() {
+  const grid = state.products.length ? `<div class="grid-products">${state.products.map((p) => `<div class="product">
+      ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" />` : `<div style="height:120px;display:grid;place-items:center;color:var(--muted);font-size:11px;background:#081222">No photo</div>`}
+      <div class="body"><b>${esc(p.name)}</b><div class="amt">${money(p.amount_paise)}</div>
+        <div class="meta">${esc(p.description || '')}</div>
+        <div class="acts">${p.state === 'ACTIVE' ? `<button class="btn danger sm" data-archive="${esc(p.id)}">Archive</button>` : statePill(p.state)}</div>
+      </div></div>`).join('')}</div>` : '<div class="empty">No products yet</div>'
+  return `<div class="grid cols-2">
+    <div class="card">
+      <h3>Add product</h3><p class="sub">Reuse it when creating links</p>
+      <label>Name</label><input id="prodName" placeholder="Starter Kit" />
+      <label>Amount (₹)</label><input id="prodAmount" type="number" min="1" step="0.01" value="999.00" />
+      <label>Description</label><textarea id="prodDescription" placeholder="What is included"></textarea>
+      <label>Photo (optional)</label><input id="prodPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+      <button class="btn" id="createProductBtn" style="width:100%;justify-content:center;margin-top:12px">Add product</button>
+    </div>
+    <div class="card"><h3>Catalogue</h3><p class="sub">${state.products.length} products</p>${grid}</div>
+  </div>`
+}
+
+/* ------------------------------------------------------------------ */
+/* Customers                                                          */
+/* ------------------------------------------------------------------ */
+function viewCustomers() {
+  const rows = state.customers.length ? `<div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Payments</th><th>Paid</th><th></th></tr></thead>
+    <tbody>${state.customers.map((c) => `<tr>
+      <td><b>${esc(c.name)}</b></td><td class="muted">${esc(c.phone || '—')}</td><td class="muted">${esc(c.email || '—')}</td>
+      <td>${c.payments}</td><td>${money(c.paid_paise)}</td>
+      <td><button class="btn ghost sm" data-customer="${esc(c.id)}">View</button></td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty">No customers yet</div>'
+  const detail = customerDetail ? `<div class="card" style="margin-top:14px">
+      <h3>${esc(customerDetail.name)}</h3><p class="sub">${esc(customerDetail.phone || '')} ${esc(customerDetail.email || '')} · ${money(customerDetail.total_paid_paise)} paid</p>
+      ${customerDetail.payments.length ? `<div class="table-wrap"><table><thead><tr><th>Payment</th><th>Product</th><th>Amount</th><th>State</th><th>Date</th></tr></thead><tbody>
+        ${customerDetail.payments.map((p) => `<tr><td><code>${esc(short(p.id, 16))}</code></td><td>${esc(p.product_name)}</td><td>${money(p.amount_paise)}</td><td>${statePill(p.state)}</td><td class="muted">${dt(p.created_at)}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">No payments for this customer</div>'}
+    </div>` : ''
+  return `<div class="grid cols-2">
+    <div class="card">
+      <h3>Add customer</h3><p class="sub">Attach them to a payment link later</p>
+      <label>Name</label><input id="custName" placeholder="Aarav Sharma" />
+      <label>Phone</label><input id="custPhone" placeholder="+919900000001" />
+      <label>Email</label><input id="custEmail" placeholder="aarav@example.com" />
+      <label>Notes</label><textarea id="custNotes" placeholder="Context for your team"></textarea>
+      <button class="btn" id="createCustomerBtn" style="width:100%;justify-content:center;margin-top:12px">Add customer</button>
+    </div>
+    <div class="card"><h3>Directory</h3><p class="sub">${state.customers.length} customers</p>${rows}</div>
+  </div>${detail}`
+}
+
+/* ------------------------------------------------------------------ */
+/* Payouts                                                            */
+/* ------------------------------------------------------------------ */
+function viewPayouts() {
+  const rows = state.payouts.length ? `<div class="table-wrap"><table>
+    <thead><tr><th>Payout</th><th>Amount</th><th>Provider</th><th>State</th><th>Rail ref</th><th>Date</th></tr></thead>
+    <tbody>${state.payouts.map((p) => `<tr><td><code>${esc(short(p.id, 16))}</code></td><td>${money(p.amount_paise)}</td><td>${esc(p.provider_label || p.provider)}</td><td>${statePill(p.state)}</td><td class="muted">${esc(short(p.rail_ref, 22))}</td><td class="muted">${dt(p.created_at)}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty">No payouts yet</div>'
+  return `<div class="grid cols-2">
+    <div class="card">
+      <h3>Sandbox balance</h3><p class="sub">Top up or pay out to a connected identity</p>
+      <div class="stat" style="margin-bottom:12px"><div class="k">Available</div><div class="v green">${money(state.me.wallet.balance_paise)}</div></div>
+      <div class="row">
+        <div><label>Add sandbox credits (₹)</label><input id="topupAmount" type="number" min="1" value="1000" /></div>
+        <button class="btn ghost" id="topupBtn">Top up</button>
+      </div>
+      <div class="divider"></div>
+      <label>Payout amount (₹)</label><input id="payoutAmount" type="number" min="1" step="0.01" value="500.00" />
+      <label>Settlement identity</label><select id="payoutConnection">${(state.me.connections || []).map((c) => `<option value="${esc(c.id)}">${esc(c.provider_label || c.provider)} · ${esc(c.account_ref_masked)}</option>`).join('')}</select>
+      <button class="btn" id="payoutBtn" style="width:100%;justify-content:center;margin-top:12px">Request sandbox payout</button>
+      <p class="muted" style="font-size:11px">No real bank transfer. Payouts are local ledger entries.</p>
+    </div>
+    <div class="card"><h3>Payout history</h3><p class="sub">Sandbox only</p>${rows}</div>
+  </div>`
+}
+
+/* ------------------------------------------------------------------ */
+/* Reports                                                            */
+/* ------------------------------------------------------------------ */
+function viewReports() {
+  const a = state.dash?.analytics || { by_provider: [], by_state: [], daily: [] }
+  const daily = state.dash?.daily || []
+  const max = Math.max(1, ...daily.map((d) => d.paise))
+  return `
+    <div class="grid cols-3">
+      <div class="stat"><div class="k">Gross volume</div><div class="v">${money(a.gross_paise)}</div></div>
+      <div class="stat"><div class="k">Net settled</div><div class="v green">${money(a.net_settled_paise)}</div></div>
+      <div class="stat"><div class="k">Refunds</div><div class="v">${money(a.refunded_paise)}</div></div>
+    </div>
+    <div class="grid cols-2" style="margin-top:14px">
+      <div class="card"><h3>By provider</h3><p class="sub">SNSX Bank vs Nadi Pay</p>
+        <table><thead><tr><th>Provider</th><th>Payments</th><th>Volume</th></tr></thead><tbody>
+        ${a.by_provider.map((r) => `<tr><td>${esc(r.provider)}</td><td>${r.payments}</td><td>${money(r.paise)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">No data</td></tr>'}
+        </tbody></table></div>
+      <div class="card"><h3>By state</h3><p class="sub">Settled vs refunded</p>
+        <table><thead><tr><th>State</th><th>Payments</th><th>Volume</th></tr></thead><tbody>
+        ${a.by_state.map((r) => `<tr><td>${statePill(r.state)}</td><td>${r.payments}</td><td>${money(r.paise)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">No data</td></tr>'}
+        </tbody></table></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Daily collections</h3><p class="sub">Last 14 days</p>
+      <div class="chart">${daily.map((d) => `<i title="${d.date}: ${money(d.paise)}" style="height:${Math.max(3, Math.round((d.paise / max) * 100))}%"></i>`).join('')}</div>
+      <div class="chart-labels">${daily.map((d) => `<span>${day(d.date)}</span>`).join('')}</div>
+      <div class="row" style="margin-top:14px">
+        <a class="btn soft" href="/api/gateway/payments/export.csv?gateway_token=${encodeURIComponent(token)}" download>Download transactions CSV</a>
+        <button class="btn ghost" data-goto="transactions">Open transactions</button>
+      </div>
+    </div>`
+}
+
+/* ------------------------------------------------------------------ */
+/* Developers                                                         */
+/* ------------------------------------------------------------------ */
+function viewDevelopers() {
+  const keys = state.keys.length ? `<div class="table-wrap"><table><thead><tr><th>Label</th><th>Key ID</th><th>State</th><th>Created</th><th></th></tr></thead><tbody>
+    ${state.keys.map((k) => `<tr><td>${esc(k.label)}</td><td><code>${esc(k.key_id)}</code></td><td>${statePill(k.state)}</td><td class="muted">${dt(k.created_at)}</td>
+      <td>${k.state === 'ACTIVE' ? `<button class="btn danger sm" data-revoke="${esc(k.id)}">Revoke</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty">No API keys yet</div>'
+  const hooks = state.hooks.length ? state.hooks.map((h) => `<div class="item">
+      <div class="top"><b>${esc(h.url)}</b> ${statePill(h.state)}</div>
+      <div class="meta">${h.events.map((e) => `<span class="pill">${esc(e)}</span>`).join(' ')}</div>
+      <div class="acts"><button class="btn soft sm" data-simulate="${esc(h.id)}">Simulate delivery</button>
+        <button class="btn ghost sm" data-deliveries="${esc(h.id)}">View deliveries</button></div>
+    </div>`).join('') : '<div class="empty">No webhook endpoints yet</div>'
+  return `
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>Test API keys</h3><p class="sub">Secrets are shown once and stored only as hashes</p>
+        <label>Label</label><input id="keyLabel" placeholder="Local integration" />
+        <button class="btn" id="createKeyBtn" style="width:100%;justify-content:center;margin-top:10px">Create test key</button>
+        <div id="keyResult"></div>
+        <div class="divider"></div>${keys}
+      </div>
+      <div class="card">
+        <h3>Webhooks</h3><p class="sub">Deliveries are simulated locally; no outbound calls</p>
+        <label>Endpoint URL</label><input id="hookUrl" placeholder="https://example.com/webhooks/amanat" />
+        <label>Events</label>
+        <div id="hookEvents" style="display:grid;gap:4px;font-size:12px">
+          ${['payment.settled','payment.refunded','link.created','link.closed','payout.processed','identity.connected'].map((e) => `<label style="margin:0"><input type="checkbox" value="${e}" checked style="width:auto" /> ${e}</label>`).join('')}
+        </div>
+        <button class="btn" id="createHookBtn" style="width:100%;justify-content:center;margin-top:10px">Add webhook</button>
+        <div class="divider"></div>${hooks}
+        <div id="deliveryBox"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>API quickstart</h3><p class="sub">All endpoints use the same JSON conventions as the operator API</p>
+      <pre># 1. Register or sign in
+curl -s -X POST http://127.0.0.1:8811/api/gateway/register \\
+  -H 'content-type: application/json' \\
+  -d '{"name":"Demo Store","phone":"+919900000002","role":"merchant"}'
+
+# 2. Connect a settlement identity (auto-adds the phone to the local sandbox registry)
+curl -s -X POST http://127.0.0.1:8811/api/gateway/connect \\
+  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
+  -d '{"provider":"SNSX_BANK","phone":"+919900000002"}'
+
+# 3. Create a payment link
+curl -s -X POST http://127.0.0.1:8811/api/gateway/links \\
+  -H "x-gateway-token: $TOKEN" -H 'content-type: application/json' \\
+  -d '{"amount_paise":49900,"product_name":"Starter Kit","settlement_provider":"SNSX_BANK"}'
+
+# 4. Verify any receipt publicly
+curl -s http://127.0.0.1:8811/api/gateway/payments/&lt;payment_id&gt;/verify</pre>
+      <p class="muted" style="font-size:11px">Webhook signature: <code>sha256=HMAC_SHA256(secret, canonical_json(payload))</code>.</p>
+    </div>`
+}
+
+/* ------------------------------------------------------------------ */
+/* Settings                                                           */
+/* ------------------------------------------------------------------ */
+function viewSettings() {
+  const user = state.me.user
+  const conns = state.me.connections.length ? state.me.connections.map((c) => `<div class="item">
+      <div class="top"><b>${esc(c.provider_label || c.provider)}</b> ${statePill('ACTIVE')} <span class="pill">${esc(c.source || 'SEED')}</span></div>
+      <div class="meta">${esc(c.account_ref_masked)} · ${esc(c.holder_name)} · ${esc(c.phone_masked)}</div>
+      <div class="acts"><button class="btn danger sm" data-disconnect="${esc(c.id)}">Disconnect</button></div>
+    </div>`).join('') : '<div class="empty">No identities connected</div>'
+  const demo = state.demo.map((d) => `<button class="btn ghost sm" data-use-demo="${esc(d.provider)}|${esc(d.phone)}">${esc(d.provider_label || d.provider)} ${esc(d.phone)}</button>`).join(' ')
+  return `<div class="grid cols-2">
+    <div class="card">
+      <h3>Profile</h3><p class="sub">Sandbox account</p>
+      <dl class="kv">
+        <dt>Name</dt><dd>${esc(user.name)}</dd>
+        <dt>Business</dt><dd>${esc(user.business_name || '—')}</dd>
+        <dt>Phone</dt><dd>${esc(user.phone_masked)}</dd>
+        <dt>Role</dt><dd>${esc(user.role)}</dd>
+        <dt>KYC state</dt><dd>${statePill(user.kyc_state)}</dd>
+        <dt>Created</dt><dd>${dt(user.created_at)}</dd>
+      </dl>
+      <div class="divider"></div>
+      <h3>Connect settlement identity</h3>
+      <p class="sub">Any phone can be added to the local sandbox registry — the previous “identity not found” error is gone.</p>
+      <label>Provider</label>
+      <select id="connProvider"><option value="SNSX_BANK">SNSX Bank</option><option value="NADI_PAY">Nadi Pay</option></select>
+      <label>Phone</label><input id="connPhone" placeholder="+919900000002" />
+      <label>Holder name (optional)</label><input id="connHolder" placeholder="Name on the sandbox identity" />
+      <label><input type="checkbox" id="connAuto" checked style="width:auto" /> Add this phone to the local registry if missing (sandbox only)</label>
+      <button class="btn" id="connectBtn" style="width:100%;justify-content:center;margin-top:12px">Connect identity</button>
+      <div class="divider"></div>
+      <div class="muted" style="font-size:11px;margin-bottom:6px">Quick demo identities</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${demo}</div>
+    </div>
+    <div class="card">
+      <h3>Connected identities</h3><p class="sub">Used for settlement and payer eligibility</p>
+      <div class="list">${conns}</div>
+      <div class="divider"></div>
+      <h3>Sandbox boundaries</h3>
+      <ul class="muted" style="font-size:12px;padding-left:18px;line-height:1.8">
+        <li>No real money, live UPI, bank API or escrow.</li>
+        <li>SNSX/Nadi identities are matched in a local registry only.</li>
+        <li>No external app is contacted; events are queued locally.</li>
+        <li>No RBI/NPCI approval or “free UPI” claim.</li>
+      </ul>
+    </div>
+  </div>`
+}
+
+/* ------------------------------------------------------------------ */
+/* Bindings                                                           */
+/* ------------------------------------------------------------------ */
+function bind(view) {
+  document.querySelectorAll('[data-goto]').forEach((node) => node.onclick = (event) => {
+    event.preventDefault()
+    currentView = node.dataset.goto
+    document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === currentView))
+    render(currentView)
+  })
+
+  document.querySelectorAll('[data-verify]').forEach((b) => b.onclick = async () => {
+    try { const r = await api('/api/gateway/payments/' + b.dataset.verify + '/verify'); toast(r.ok ? 'Receipt verified' : 'Verification failed', r.ok ? 'ok' : 'error') }
+    catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-refund]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Refund this sandbox payment?')) return
+    try { await api('/api/gateway/payments/' + b.dataset.refund + '/refund', { method: 'POST', body: JSON.stringify({ reason: 'merchant dashboard' }) }); toast('Refunded'); await reload() }
+    catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copyText(b.dataset.copy))
+  document.querySelectorAll('[data-verifylink]').forEach((b) => b.onclick = async () => {
+    try { const r = await api('/api/gateway/links/' + b.dataset.verifylink + '/verify'); toast(r.ok ? 'Link signature valid' : 'Signature invalid', r.ok ? 'ok' : 'error') }
+    catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-duplicate]').forEach((b) => b.onclick = async () => {
+    try { await api('/api/gateway/links/' + b.dataset.duplicate + '/duplicate', { method: 'POST', body: '{}' }); toast('Link duplicated'); await reload() }
+    catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-closelink]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Close this payment link?')) return
+    try { await api('/api/gateway/links/' + b.dataset.closelink + '/close', { method: 'POST', body: '{}' }); toast('Link closed'); await reload() }
+    catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-disconnect]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Disconnect this identity?')) return
+    try { await api('/api/gateway/connections/' + b.dataset.disconnect + '/disconnect', { method: 'POST', body: '{}' }); toast('Disconnected'); await reload() }
+    catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-archive]').forEach((b) => b.onclick = async () => {
+    try { await api('/api/gateway/products/' + b.dataset.archive + '/archive', { method: 'POST', body: '{}' }); toast('Product archived'); await reload() }
+    catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-customer]').forEach((b) => b.onclick = async () => {
+    try { customerDetail = await api('/api/gateway/customers/' + b.dataset.customer); render('customers') }
+    catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-revoke]').forEach((b) => b.onclick = async () => {
+    try { await api('/api/gateway/api-keys/' + b.dataset.revoke + '/revoke', { method: 'POST', body: '{}' }); toast('Key revoked'); await reload() }
+    catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-simulate]').forEach((b) => b.onclick = async () => {
+    try {
+      const r = await api('/api/gateway/webhooks/' + b.dataset.simulate + '/simulate', { method: 'POST', body: JSON.stringify({ event_type: 'payment.settled' }) })
+      toast('Delivery simulated'); render('developers')
+      const box = $('deliveryBox'); if (box) box.innerHTML = `<div class="divider"></div><h3>Last simulated delivery</h3><pre>${esc(JSON.stringify(r, null, 2))}</pre>`
+    } catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-deliveries]').forEach((b) => b.onclick = async () => {
+    try {
+      const rows = await api('/api/gateway/webhooks/' + b.dataset.deliveries + '/deliveries')
+      const box = $('deliveryBox')
+      if (box) box.innerHTML = `<div class="divider"></div><h3>Deliveries</h3>${rows.length ? `<pre>${esc(JSON.stringify(rows, null, 2))}</pre>` : '<div class="empty">No deliveries yet</div>'}`
+    } catch (e) { toast(e.message, 'error') }
+  })
+  document.querySelectorAll('[data-use-demo]').forEach((b) => b.onclick = () => {
+    const [provider, phone] = b.dataset.useDemo.split('|')
+    $('connProvider').value = provider; $('connPhone').value = phone
+    toast('Demo identity selected — click Connect')
+  })
+
+  if (view === 'links') bindLinks()
+  if (view === 'transactions') bindTransactions()
+  if (view === 'products') bindProducts()
+  if (view === 'customers') bindCustomers()
+  if (view === 'payouts') bindPayouts()
+  if (view === 'developers') bindDevelopers()
+  if (view === 'settings') bindSettings()
+  const retry = $('reloadDash'); if (retry) retry.onclick = reload
+}
+
+function bindLinks() {
+  const product = $('linkProduct')
+  if (product) product.onchange = () => {
+    const p = state.products.find((x) => x.id === product.value)
+    if (!p) return
+    $('linkName').value = p.name
+    $('linkAmount').value = (p.amount_paise / 100).toFixed(2)
+    $('linkDescription').value = p.description || ''
+  }
+  const photo = $('linkPhoto')
+  if (photo) photo.onchange = () => { $('photoNote').textContent = photo.files[0] ? photo.files[0].name : 'PNG, JPEG, WebP or GIF' }
+  const btn = $('createLinkBtn')
+  if (btn) btn.onclick = async () => {
+    try {
+      const file = $('linkPhoto').files[0]
+      const photoData = file ? await photoToDataUrl(file) : undefined
+      const conditions = []
+      if ($('condSingle').checked) conditions.push({ type: 'single_use' })
+      if ($('condSnsx').checked) conditions.push({ type: 'require_snsx_identity' })
+      if ($('condNadi').checked) conditions.push({ type: 'require_nadi_identity' })
+      const link = await api('/api/gateway/links', { method: 'POST', body: JSON.stringify({
+        amount_paise: Math.round(Number($('linkAmount').value) * 100),
+        product_name: $('linkName').value,
+        description: $('linkDescription').value,
+        settlement_provider: $('linkProvider').value,
+        valid_hours: Number($('linkHours').value),
+        product_id: $('linkProduct').value || null,
+        customer_id: $('linkCustomer').value || null,
+        photo: photoData,
+        conditions,
+      }) })
+      $('createdLink').innerHTML = `<div class="divider"></div><div class="ok">Link created</div>
+        <pre>${esc(location.origin + '/pay/' + link.slug)}</pre>
+        <a class="btn soft sm" href="/pay/${esc(link.slug)}" target="_blank">Open checkout</a>`
+      toast('Payment link created'); await reload()
+    } catch (e) { toast(e.message, 'error') }
   }
 }
 
-$('register').onclick = async () => {
-  try {
-    const result = await api('/api/gateway/register', { method:'POST', body:JSON.stringify({
-      name: $('regName').value, phone: $('regPhone').value, email: $('regEmail').value || null, role: $('regRole').value,
-    }) })
-    token = result.token; localStorage.setItem(TOKEN_KEY, token); await refresh()
-  } catch (e) { alert(e.message) }
-}
-$('login').onclick = async () => {
-  try {
-    const result = await api('/api/gateway/login', { method:'POST', body:JSON.stringify({ phone: $('loginPhone').value }) })
-    token = result.token; localStorage.setItem(TOKEN_KEY, token); await refresh()
-  } catch (e) { alert(e.message) }
-}
-$('logout').onclick = () => { token=''; localStorage.removeItem(TOKEN_KEY); refresh() }
-$('showDemo').onclick = () => $('demoList').classList.toggle('hidden')
-$('connect').onclick = async () => {
-  try {
-    await api('/api/gateway/connect', { method:'POST', body:JSON.stringify({ provider: $('connProvider').value, phone: $('connPhone').value }) })
-    await refresh()
-  } catch (e) { alert(e.message) }
-}
-$('topup').onclick = async () => {
-  try {
-    await api('/api/gateway/topup', { method:'POST', body:JSON.stringify({ amount_paise: Math.round(Number($('topupAmount').value)) }) })
-    await refresh()
-  } catch (e) { alert(e.message) }
-}
-$('createLink').onclick = async () => {
-  try {
-    const file = $('linkPhoto').files[0]
-    let photo = null
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) throw new Error('photo must be 2 MB or smaller')
-      photo = await new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result)
-        reader.onerror = () => reject(new Error('could not read photo'))
-        reader.readAsDataURL(file)
-      })
-    }
-    const conditions = []
-    if ($('condSingle').checked) conditions.push({ type:'single_use' })
-    if ($('condSnsx').checked) conditions.push({ type:'require_snsx_identity' })
-    if ($('condNadi').checked) conditions.push({ type:'require_nadi_identity' })
-    const link = await api('/api/gateway/links', { method:'POST', body:JSON.stringify({
-      amount_paise: Math.round(Number($('linkAmount').value) * 100),
-      product_name: $('linkProduct').value, description: $('linkDescription').value,
-      settlement_provider: $('linkProvider').value, valid_hours: Number($('linkHours').value),
-      photo, conditions,
-    }) })
-    say('createdLink', `<div class="ok">Link created: <a href="/pay/${esc(link.slug)}" target="_blank">${esc(location.origin + '/pay/' + link.slug)}</a></div>`)
-    await refresh()
-  } catch (e) { say('createdLink', esc(e.message), 'err') }
+function bindTransactions() {
+  const apply = $('txApply')
+  if (apply) apply.onclick = async () => {
+    const params = new URLSearchParams()
+    if ($('txQ').value) params.set('q', $('txQ').value)
+    if ($('txState').value) params.set('state', $('txState').value)
+    if ($('txProvider').value) params.set('provider', $('txProvider').value)
+    try { state.payments = await api('/api/gateway/payments?' + params.toString()); $('txTable').innerHTML = paymentsTable(state.payments, true); bind('transactions') }
+    catch (e) { toast(e.message, 'error') }
+  }
 }
 
-refresh()
+function bindProducts() {
+  const btn = $('createProductBtn')
+  if (btn) btn.onclick = async () => {
+    try {
+      const file = $('prodPhoto').files[0]
+      const photo = file ? await photoToDataUrl(file) : undefined
+      await api('/api/gateway/products', { method: 'POST', body: JSON.stringify({
+        name: $('prodName').value, amount_paise: Math.round(Number($('prodAmount').value) * 100),
+        description: $('prodDescription').value, photo,
+      }) })
+      toast('Product added'); await reload()
+    } catch (e) { toast(e.message, 'error') }
+  }
+}
+
+function bindCustomers() {
+  const btn = $('createCustomerBtn')
+  if (btn) btn.onclick = async () => {
+    try {
+      await api('/api/gateway/customers', { method: 'POST', body: JSON.stringify({
+        name: $('custName').value, phone: $('custPhone').value || null,
+        email: $('custEmail').value || null, notes: $('custNotes').value || null,
+      }) })
+      toast('Customer added'); customerDetail = null; await reload()
+    } catch (e) { toast(e.message, 'error') }
+  }
+}
+
+function bindPayouts() {
+  const top = $('topupBtn')
+  if (top) top.onclick = async () => {
+    try { await api('/api/gateway/topup', { method: 'POST', body: JSON.stringify({ amount_paise: Math.round(Number($('topupAmount').value) * 100) }) }); toast('Credits added'); await reload() }
+    catch (e) { toast(e.message, 'error') }
+  }
+  const pay = $('payoutBtn')
+  if (pay) pay.onclick = async () => {
+    try {
+      await api('/api/gateway/payouts', { method: 'POST', body: JSON.stringify({
+        amount_paise: Math.round(Number($('payoutAmount').value) * 100),
+        connection_id: $('payoutConnection').value,
+      }) })
+      toast('Sandbox payout processed'); await reload()
+    } catch (e) { toast(e.message, 'error') }
+  }
+}
+
+function bindDevelopers() {
+  const keyBtn = $('createKeyBtn')
+  if (keyBtn) keyBtn.onclick = async () => {
+    try {
+      const result = await api('/api/gateway/api-keys', { method: 'POST', body: JSON.stringify({ label: $('keyLabel').value || 'Test key' }) })
+      $('keyResult').innerHTML = `<div class="divider"></div><div class="warn">Copy the secret now — it is not shown again.</div><pre>${esc(result.key_id)}\n${esc(result.secret)}</pre>`
+      toast('API key created'); await reload()
+    } catch (e) { toast(e.message, 'error') }
+  }
+  const hookBtn = $('createHookBtn')
+  if (hookBtn) hookBtn.onclick = async () => {
+    try {
+      const events = [...document.querySelectorAll('#hookEvents input:checked')].map((n) => n.value)
+      const result = await api('/api/gateway/webhooks', { method: 'POST', body: JSON.stringify({ url: $('hookUrl').value, events }) })
+      $('deliveryBox').innerHTML = `<div class="divider"></div><div class="warn">Webhook secret — store it now.</div><pre>${esc(result.secret)}</pre>`
+      toast('Webhook added'); await reload()
+    } catch (e) { toast(e.message, 'error') }
+  }
+}
+
+function bindSettings() {
+  const btn = $('connectBtn')
+  if (btn) btn.onclick = async () => {
+    try {
+      const result = await api('/api/gateway/connect', { method: 'POST', body: JSON.stringify({
+        provider: $('connProvider').value,
+        phone: $('connPhone').value,
+        holder_name: $('connHolder').value || undefined,
+        auto_provision: $('connAuto').checked,
+      }) })
+      toast(result.already_connected ? 'Already connected' : 'Identity connected'); await reload()
+    } catch (e) { toast(e.message, 'error') }
+  }
+}
+
+boot()
 </script>
 </body>
 </html>

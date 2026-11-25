@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Amanat Zero — Sandbox Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d192b'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='18' font-weight='700' fill='%233fe0b0' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E" />
 <style>
   :root { color-scheme: dark; --bg:#0b1020; --panel:#141b30; --line:#273252; --ok:#43e6a0; --warn:#ffcc66; --text:#e8edf8; --muted:#95a3c4; }
   * { box-sizing:border-box }
@@ -227,9 +228,15 @@
     <div class="panel"><h2>Pay Gateway overview</h2><pre id="gwOverview">—</pre></div>
     <div class="panel"><h2>Pay Gateway users</h2><pre id="gwUsers">—</pre></div>
     <div class="panel"><h2>Pay Gateway connections</h2><pre id="gwConnections">—</pre></div>
+    <div class="panel"><h2>Sandbox identity registry</h2><pre id="gwIdentities">—</pre></div>
     <div class="panel"><h2>Payment links</h2><pre id="gwLinks">—</pre></div>
+    <div class="panel"><h2>Gateway products</h2><pre id="gwProducts">—</pre></div>
+    <div class="panel"><h2>Gateway customers</h2><pre id="gwCustomers">—</pre></div>
     <div class="panel"><h2>Gateway payments</h2><pre id="gwPayments">—</pre></div>
     <div class="panel"><h2>Gateway settlements</h2><pre id="gwSettlements">—</pre></div>
+    <div class="panel"><h2>Sandbox payouts</h2><pre id="gwPayouts">—</pre></div>
+    <div class="panel"><h2>Test API keys</h2><pre id="gwApiKeys">—</pre></div>
+    <div class="panel"><h2>Webhook endpoints</h2><pre id="gwWebhooks">—</pre></div>
     <div class="panel"><h2>Partner app event outbox</h2><pre id="gwEvents">—</pre></div>
   </div>
 
@@ -290,15 +297,19 @@ async function refresh() {
   try {
     const [overview, rails, mandates, charges, locks, receipts, disclosures, consent, audit,
       emandates, disputes, reconciliation, privacy, security, notices,
-      gwOverview, gwUsers, gwConnections, gwLinks, gwPayments, gwSettlements, gwEvents] = await Promise.all([
+      gwOverview, gwUsers, gwConnections, gwIdentities, gwLinks, gwProducts, gwCustomers,
+      gwPayments, gwSettlements, gwPayouts, gwApiKeys, gwWebhooks, gwEvents] = await Promise.all([
       api('/api/admin/overview'), api('/api/rails'), api('/api/admin/mandates'),
       api('/api/admin/charges'), api('/api/admin/locks'), api('/api/admin/receipts'),
       api('/api/admin/disclosures'), api('/api/admin/consent-ledger?limit=15'), api('/api/admin/audit?limit=15'),
       api('/api/admin/emandates'), api('/api/admin/disputes'), api('/api/admin/reconciliation'),
       api('/api/admin/privacy'), api('/api/admin/security'), api('/api/privacy/notices'),
       api('/api/admin/gateway/overview'), api('/api/admin/gateway/users'),
-      api('/api/admin/gateway/connections'), api('/api/admin/gateway/links'),
-      api('/api/admin/gateway/payments'), api('/api/admin/gateway/settlements'),
+      api('/api/admin/gateway/connections'), api('/api/admin/gateway/identities'),
+      api('/api/admin/gateway/links'), api('/api/admin/gateway/products'),
+      api('/api/admin/gateway/customers'), api('/api/admin/gateway/payments'),
+      api('/api/admin/gateway/settlements'), api('/api/admin/gateway/payouts'),
+      api('/api/admin/gateway/api-keys'), api('/api/admin/gateway/webhooks'),
       api('/api/admin/gateway/events'),
     ])
     show('overview', Object.entries(overview).map(([k, v]) => `${k}: ${v}`).join('\n'))
@@ -316,11 +327,17 @@ async function refresh() {
     show('privacy', Object.entries(privacy).map(([k, v]) => `${k}: ${v}`).join('\n'))
     show('security', `kill_switch: ${security.kill_switch}\npeak hours: ${security.peak_hour_policy.blocked_windows.join(', ')}`)
     show('gwOverview', Object.entries(gwOverview).map(([k, v]) => `${k}: ${v}`).join('\n'))
-    show('gwUsers', gwUsers.map(u => `${short(u.id,18)} ${u.role.padEnd(8)} ${u.name} ${u.phone} ${u.state}`).join('\n') || 'none')
-    show('gwConnections', gwConnections.map(c => `${short(c.id,18)} ${c.provider.padEnd(10)} ${c.user_name} ${c.account_ref_masked} ${c.state}`).join('\n') || 'none')
-    show('gwLinks', gwLinks.map(l => `${short(l.id,18)} ${l.state.padEnd(7)} ${String(l.amount_paise/100).padStart(7)}₹ ${l.product_name} ${l.settlement_provider}`).join('\n') || 'none')
+    show('gwUsers', gwUsers.map(u => `${short(u.id,18)} ${u.role.padEnd(8)} ${u.name} ${u.phone} ${u.state} kyc=${u.kyc_state || '—'}`).join('\n') || 'none')
+    show('gwConnections', gwConnections.map(c => `${short(c.id,18)} ${c.provider.padEnd(10)} ${c.user_name} ${c.account_ref_masked} ${c.state} source=${c.source || 'SEED'}`).join('\n') || 'none')
+    show('gwIdentities', gwIdentities.map(i => `${short(i.id,18)} ${i.provider.padEnd(10)} ${i.phone} ${i.holder_name} ${i.state} source=${i.source || 'SEED'} verified=${i.verified}`).join('\n') || 'none')
+    show('gwLinks', gwLinks.map(l => `${short(l.id,18)} ${l.state.padEnd(7)} ${String(l.amount_paise/100).padStart(7)}₹ ${l.product_name} ${l.settlement_provider} customer=${l.customer_id ? short(l.customer_id,12) : '—'}`).join('\n') || 'none')
+    show('gwProducts', gwProducts.map(p => `${short(p.id,18)} ${p.state.padEnd(8)} ${String(p.amount_paise/100).padStart(7)}₹ ${p.name} merchant=${short(p.merchant_id,14)}`).join('\n') || 'none')
+    show('gwCustomers', gwCustomers.map(c => `${short(c.id,18)} ${c.name} ${c.phone || '—'} ${c.email || '—'} merchant=${short(c.merchant_id,14)}`).join('\n') || 'none')
     show('gwPayments', gwPayments.map(p => `${short(p.id,18)} ${p.state.padEnd(8)} ${String(p.amount_paise/100).padStart(7)}₹ ${p.provider} ${short(p.rail_ref,24)}`).join('\n') || 'none')
     show('gwSettlements', gwSettlements.map(s => `${short(s.id,18)} ${s.state.padEnd(8)} ${String(s.amount_paise/100).padStart(7)}₹ ${s.provider}`).join('\n') || 'none')
+    show('gwPayouts', gwPayouts.map(p => `${short(p.id,18)} ${p.state.padEnd(9)} ${String(p.amount_paise/100).padStart(7)}₹ ${p.provider} ${short(p.rail_ref,24)}`).join('\n') || 'none')
+    show('gwApiKeys', gwApiKeys.map(k => `${short(k.id,18)} ${k.state.padEnd(8)} ${k.label} ${k.key_id} last_used=${k.last_used_at ? new Date(k.last_used_at).toLocaleString() : 'never'}`).join('\n') || 'none')
+    show('gwWebhooks', gwWebhooks.map(w => `${short(w.id,18)} ${w.state.padEnd(8)} ${w.url} events=${w.events.join(',')}`).join('\n') || 'none')
     show('gwEvents', gwEvents.map(e => `${short(e.id,18)} ${e.event_type.padEnd(22)} → ${e.target_app} [${e.state}]`).join('\n') || 'none')
     const noticeSelect = $('privNotice')
     const keepNotice = noticeSelect.value

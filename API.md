@@ -89,49 +89,90 @@ Base URL: `http://127.0.0.1:8811` (configurable with `AMANAT_PORT`).
 
 ## SNSX Fin System · Amanat Pay Gateway (closed-loop sandbox)
 
+Pages:
+
+| Path | Purpose |
+| --- | --- |
+| `/` | Public landing page |
+| `/gateway` | Merchant dashboard: overview, transactions, links, products, customers, payouts, reports, developers, settings |
+| `/pay/:slug` | Hosted checkout with inline sign-in/signup and signed receipt |
+| `/admin` | Operator console, including gateway tables |
+
 User token header: `x-gateway-token`. Obtain it from register/login. Admin
 visibility uses the normal `x-admin-token` header.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/gateway` | Merchant/customer console: registration, wallet, connections, links, receipts |
-| `GET` | `/pay/:slug` | Hosted payment page for a payment link |
-| `GET` | `/api/gateway/demo-identities` | Local sandbox SNSX/Nadi identities for demo connection |
-| `POST` | `/api/gateway/register` | `{phone, name, role: merchant|customer, email?}` → `{id, user, token, wallet}` |
+| `GET` | `/api/gateway/demo-identities` | The four seeded local sandbox SNSX/Nadi identities (public demo list only) |
+| `POST` | `/api/gateway/register` | `{phone, name, role: merchant|customer, email?, business_name?}` → `{id, user, token, wallet}` |
 | `POST` | `/api/gateway/login` | `{phone}` → existing token |
 | `GET` | `/api/gateway/me` | User, wallet, connections, sandbox notice |
-| `POST` | `/api/gateway/connect` | `{provider: SNSX_BANK|NADI_PAY, phone}` — phone must match local registry |
+| `GET` | `/api/gateway/dashboard` | Role-aware dashboard: onboarding checklist, 14-day series, recent payments, totals |
+| `POST` | `/api/gateway/identities/provision` | `{provider, phone, holder_name?, account_ref?}` — add any phone to the local registry (`SELF_DECLARED`) |
+| `POST` | `/api/gateway/connect` | `{provider: SNSX_BANK|NADI_PAY, phone, auto_provision?}` — connects; unknown phones are auto-added unless `auto_provision: false` |
 | `GET` | `/api/gateway/connections` | Active connections |
 | `POST` | `/api/gateway/connections/:id/disconnect` | Remove a local connection |
 | `POST` | `/api/gateway/topup` | `{amount_paise}` sandbox credits (1–1,000,000) |
 | `GET` | `/api/gateway/ledger` | Wallet ledger for the signed-in user |
-| `POST` | `/api/gateway/links` | Merchant link: `{amount_paise, product_name, description?, photo?, settlement_provider, conditions?, valid_hours?}` |
+| `POST` | `/api/gateway/products` | Merchant product: `{name, amount_paise, description?, photo?}` |
+| `GET` | `/api/gateway/products` | Merchant products |
+| `GET` | `/api/gateway/products/:id` | Product detail |
+| `GET` | `/api/gateway/products/:id/photo` | Product photo bytes (no token) |
+| `POST` | `/api/gateway/products/:id/archive` | Archive a product |
+| `POST` | `/api/gateway/customers` | Merchant customer: `{name, phone?, email?, notes?}` |
+| `GET` | `/api/gateway/customers` | Merchant customers |
+| `GET` | `/api/gateway/customers/:id` | Customer detail with payments and total paid |
+| `POST` | `/api/gateway/links` | Merchant link: `{amount_paise?, product_name?, description?, photo?, product_id?, customer_id?, settlement_provider, conditions?, valid_hours?}` |
 | `GET` | `/api/gateway/links` | Merchant's links; customers see open links |
 | `GET` | `/api/gateway/links/:slug` | Public hosted-link view (no token) |
-| `GET` | `/api/gateway/links/:slug/photo` | Product photo bytes (no token) |
-| `GET` | `/api/gateway/links/:id/verify` | Public verification of the platform signature (no token) |
+| `GET` | `/api/gateway/links/:slug/photo` | Link product photo bytes (no token) |
+| `GET` | `/api/gateway/links/:id/verify` | Public verification of the platform link signature (no token) |
 | `POST` | `/api/gateway/links/:id/close` | Merchant closes their own link |
+| `POST` | `/api/gateway/links/:id/duplicate` | Duplicate a link with a fresh slug |
 | `POST` | `/api/gateway/pay` | `{slug, idempotency_key?}` — pay from sandbox wallet |
-| `GET` | `/api/gateway/payments` | Payer and merchant payment history |
+| `GET` | `/api/gateway/payments` | Payer and merchant history; filters `state`, `provider`, `q`, `limit` |
+| `GET` | `/api/gateway/payments/export.csv` | Merchant CSV export |
 | `GET` | `/api/gateway/payments/:id/verify` | Public receipt verification (no token) |
 | `POST` | `/api/gateway/payments/:id/refund` | Merchant-only sandbox refund |
 | `GET` | `/api/gateway/analytics` | Merchant totals, provider split, unique payers |
-| `GET` | `/api/admin/gateway/overview` | Gateway counters |
-| `GET` | `/api/admin/gateway/:table` | `users`, `connections`, `links`, `payments`, `settlements`, `events` |
+| `POST` | `/api/gateway/payouts` | `{amount_paise, connection_id}` — sandbox payout debits merchant wallet |
+| `GET` | `/api/gateway/payouts` | Merchant payouts |
+| `POST` | `/api/gateway/api-keys` | `{label}` → one-time `sk_test_…` secret; only key metadata is stored |
+| `GET` | `/api/gateway/api-keys` | Key metadata (never the secret) |
+| `POST` | `/api/gateway/api-keys/:id/revoke` | Revoke a test key |
+| `GET` | `/api/gateway/webhook-events` | Supported webhook event names |
+| `POST` | `/api/gateway/webhooks` | `{url, events}` → one-time `whsec_…` secret |
+| `GET` | `/api/gateway/webhooks` | Webhook endpoints |
+| `POST` | `/api/gateway/webhooks/:id/simulate` | `{event_type}` → signed simulated delivery, no outbound call |
+| `GET` | `/api/gateway/webhooks/:id/deliveries` | Simulated delivery history |
+| `GET` | `/api/admin/gateway/overview` | Gateway counters, including self-declared identities |
+| `GET` | `/api/admin/gateway/:table` | `users`, `connections`, `identities`, `products`, `customers`, `links`, `payments`, `settlements`, `payouts`, `api-keys`, `webhooks`, `events` |
 
 Gateway rules enforced server-side:
 
-- Only phone numbers present in the local `external_identities` registry can be
-  connected. A merchant must have a connection to the provider chosen for a
-  link. A payer must have at least one active connection.
+- **The reported identity bug is fixed.** A phone no longer has to be one of the
+  four seeds. `connect` auto-adds an unknown phone to `external_identities` as
+  `source: SELF_DECLARED`, `verified: 0`. This is a local sandbox registration,
+  not bank verification. Send `auto_provision: false` to require a pre-existing
+  entry, or use `/identities/provision` explicitly.
+- A merchant must have an active connection to the provider chosen for a link.
+  A payer must have at least one active connection. Link conditions can require
+  a specific provider.
 - Payment is local sandbox credit movement: payer wallet debited, merchant
   wallet credited, `gateway_settlements` row marked `SETTLED`, rail reference
   prefixed `SANDBOX-GW-`. No bank, UPI or external app is contacted.
 - Link conditions supported: `single_use`, `require_snsx_identity`,
   `require_nadi_identity`, `max_payments` with `limit`.
-- Every registration, connection, link, payment and refund appends a row to
-  `gateway_events` (`QUEUED`) for `SNSX_FIN_SYSTEM`, `SNSX_BANK_APP` or
-  `NADI_PAY_APP`. These are local notifications only — nothing is transmitted.
+- Products and customers are merchant-owned. A link may reference a product
+  (inheriting amount/name/description/photo) and a customer.
+- Payouts are local wallet debits and use `SANDBOX-PAYOUT-` references.
+- Test API keys are `sk_test_…`; secrets are returned once and only hashes are
+  stored.
+- Webhook simulation signs canonical JSON with
+  `sha256=HMAC_SHA256(secret, payload)` but performs no network request.
+- Every registration, identity event, link, product, customer, payment, payout,
+  refund and webhook delivery appends to `gateway_events` (`QUEUED`) for
+  `SNSX_FIN_SYSTEM`, `SNSX_BANK_APP` or `NADI_PAY_APP`. Local notifications only.
 - The kill switch blocks all gateway payments while leaving reads available.
 - Photos are base64 data URLs, max 2 MB, PNG/JPEG/WebP/GIF only.
 

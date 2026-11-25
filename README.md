@@ -22,19 +22,32 @@ now exist in `src/`, `tests/` and `public/`: mandates, child mandates,
 attestations, escrow, receipts, selective disclosure, UPI Autopay eMandates,
 signed partner webhooks, disputes/arbitration, signed reconciliation, DPDP
 consent/rights flows, hash-chained audits, an operator console and an emergency
-kill switch. It also includes the **SNSX Fin System · Amanat Pay Gateway**:
-self-registration, sandbox wallets, phone-matched SNSX Bank / Nadi Pay identity
-connections, payment links with optional photos, hosted payment pages, merchant
-analytics, refunds, public receipt verification, admin visibility and a local
-partner-app event outbox. `npm test` passes **20/20**.
+kill switch. It also includes the **SNSX Fin System · Amanat Pay Gateway** as a
+full Razorpay-style sandbox product:
 
-Open the gateway console at <http://127.0.0.1:8811/gateway> and the operator
-console at <http://127.0.0.1:8811/admin>.
+- a public landing page at `/`,
+- a merchant dashboard at `/gateway` (overview, transactions, payment links,
+  products, customers, payouts, reports/CSV, developers and settings),
+- a hosted checkout at `/pay/:slug` with inline sign-in/signup, identity
+  connection and a signed receipt, and
+- an operator console at `/admin`.
+
+The gateway covers self-registration, sandbox wallets, a local SNSX Bank / Nadi
+Pay identity registry, payment links with optional photos and rules, products,
+customers, sandbox payouts, test API keys, simulated HMAC-signed webhooks,
+filtered payments, CSV exports, refunds, public link/receipt verification and a
+local partner-app event outbox. **Any phone can be added to the local sandbox
+registry**, fixing the earlier "no active sandbox identity for that phone"
+failure. `npm test` passes **26/26**.
+
+Open the landing page at <http://127.0.0.1:8811/>, the merchant dashboard at
+<http://127.0.0.1:8811/gateway> and the operator console at
+<http://127.0.0.1:8811/admin>.
 
 It is still deliberately:
 
 - **sandbox-only — no real money, no real UPI, no bank connection**,
-- **closed-loop — SNSX/Nadi identities are matched in a local registry; no external app or API is contacted**,
+- **closed-loop — SNSX/Nadi identities are stored in a local registry; every phone is a self-declared sandbox identity, not bank verification, and no external app or API is contacted**,
 - **a private GitHub repository (`origin`), not a deployment**,
 - **no Docker container, hosted address or production keys**,
 - **no real-money, PSP or regulatory integration**.

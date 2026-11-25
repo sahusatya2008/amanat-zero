@@ -17,11 +17,12 @@ npm start
 
 Open:
 
+- Landing page: <http://127.0.0.1:8811/>
 - Health: <http://127.0.0.1:8811/health>
 - Meta + rail fees: <http://127.0.0.1:8811/api/meta>
+- **Merchant dashboard:** <http://127.0.0.1:8811/gateway>
 - Operator console: <http://127.0.0.1:8811/admin>
-- **Amanat Pay Gateway console:** <http://127.0.0.1:8811/gateway>
-- Hosted payment pages: `/pay/<link-slug>` (generated in the gateway console)
+- Hosted checkout: `/pay/<link-slug>` (generated in the merchant dashboard)
 
 Environment variables:
 
@@ -37,15 +38,18 @@ Environment variables:
 npm test
 ```
 
-Covers (**20 tests**): canonical JSON + Ed25519 domain separation, the full mandate →
+Covers (**26 tests**): canonical JSON + Ed25519 domain separation, the full mandate →
 child mandate → attestation → escrow → receipt → revocation journey, condition
 failure, caps/idempotency/zero-platform-fee policy, the HTTP surface, selective
 disclosure, extra condition types, browser-generated signatures, UPI Autopay
 eMandate lifecycle and retry/peak-hour rules, signed partner webhooks, dispute
 arbitration and refunds, signed reconciliation reports, DPDP consent withdrawal
-and kill-switch enforcement, plus the full gateway journey (register → connect →
-link → pay → verify → admin outbox), identity restrictions, link rules,
-insufficient funds, refunds, photo validation and public verification.
+and kill-switch enforcement. Gateway coverage includes the full journey
+(register → connect → link → pay → verify → admin outbox), **any-phone local
+identity provisioning**, identity restrictions, settlement-identity requirements,
+link rules, insufficient funds, refunds, photo validation, products, customers,
+payouts, test API keys, HMAC-signed simulated webhooks, dashboard onboarding,
+filters and CSV export.
 
 ## One-click full journey
 
@@ -61,22 +65,41 @@ and an agent child mandate, signs two attestations, locks funds in simulated
 escrow, releases them into a signed receipt, revokes the child mandate, and
 proves the next charge is declined. It also verifies both hash chains.
 
-## Amanat Pay Gateway — how to demo it
+## SNSX Fin System · Amanat Pay Gateway — how to demo it
+
+The product has four surfaces: landing `/`, merchant dashboard `/gateway`,
+hosted checkout `/pay/:slug` and operator console `/admin`.
 
 1. Open <http://127.0.0.1:8811/gateway> and register a **merchant**. Each new
    account receives `500000` paise of sandbox credit.
-2. Click **Show sandbox identities**, then connect the merchant to a matching
-   SNSX Bank or Nadi Pay local identity by phone (for example
-   `+919900000002` for SNSX, `+919910000002` for Nadi).
-3. Create a payment link: amount in ₹, product name, description, optional photo,
-   settlement provider, validity and optional rules (`single_use`,
-   `require_snsx_identity`, `require_nadi_identity`, `max_payments`).
-4. Open the generated `/pay/<slug>` link in another browser profile. Register a
-   **customer**, connect a sandbox identity, and pay. Only connected
-   SNSX/Nadi sandbox users can pay.
-5. Verify the receipt from the public `/api/gateway/payments/:id/verify` link,
-   refund from the merchant console, and watch users, connections, links,
-   payments, settlements and the partner-app event outbox appear in `/admin`.
+2. Connect a settlement identity. You can use a seed phone
+   (`+919900000002` for SNSX, `+919910000002` for Nadi) or **any other phone**:
+   a missing phone is added to the local sandbox registry automatically. The
+   old "identity not found" error is fixed. Self-declared identities are
+   labelled as not bank-verified.
+3. Create a payment link from **Payment links** or **Products**: amount in ₹,
+   product name, description, optional photo, settlement provider, validity and
+   optional rules (`single_use`, `require_snsx_identity`,
+   `require_nadi_identity`, `max_payments`).
+4. Open the generated `/pay/<slug>` link in another browser profile. Register or
+   sign in as a **customer**, connect any phone as a sandbox identity (also
+   auto-registered if new), and pay from the sandbox wallet. Top-up is available
+   inline if the balance is low.
+5. Verify the signed receipt from the public
+   `/api/gateway/payments/:id/verify` link, download the CSV from **Reports**,
+   create a sandbox payout, issue a test API key, simulate a webhook, and refund
+   from the merchant dashboard. Everything appears in `/admin` (identity
+   registry, products, customers, payouts, API keys, webhooks and the partner-app
+   event outbox).
+
+Identity-registry rules:
+
+- `POST /api/gateway/connect` auto-adds an unknown phone by default
+  (`source: SELF_DECLARED`, `verified: false`).
+- Send `auto_provision: false` to require an existing registry entry, or call
+  `POST /api/gateway/identities/provision` first.
+- The public demo list exposes only the four `SEED` phones below; user-entered
+  phones are visible only in the operator console.
 
 Seed sandbox identities:
 
@@ -89,7 +112,7 @@ Seed sandbox identities:
 
 ## What works today
 
-- **Amanat Pay Gateway:** self-registration, sandbox wallet and ledger, phone-matched SNSX/Nadi identity connections, payment links with optional photo, hosted payment pages, merchant analytics, refunds, publicly verifiable receipts, admin visibility and a local partner-app event outbox
+- **SNSX Fin System · Amanat Pay Gateway:** public landing page; merchant dashboard with overview, transactions, payment links, products, customers, payouts, reports/CSV, developers and settings; hosted checkout with inline signup; sandbox wallet and ledger; local any-phone SNSX/Nadi identity registry; optional-photo links and rules; test API keys; HMAC-signed simulated webhooks; refunds; publicly verifiable links and receipts; operator visibility for every table and a local partner-app event outbox
 - Signed mandates (Ed25519 over canonical JSON), revocation, suspension
 - Child mandates with parent/child cap and condition intersection
 - Signed attestations and condition evaluation

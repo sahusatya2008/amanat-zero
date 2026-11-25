@@ -338,7 +338,93 @@ db.exec(`
     state TEXT NOT NULL DEFAULT 'QUEUED',
     created_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS gateway_products (
+    id TEXT PRIMARY KEY,
+    merchant_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    amount_paise INTEGER NOT NULL,
+    photo_name TEXT,
+    photo_mime TEXT,
+    photo_data BLOB,
+    state TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS gateway_customers (
+    id TEXT PRIMARY KEY,
+    merchant_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    phone TEXT,
+    email TEXT,
+    notes TEXT,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS gateway_payouts (
+    id TEXT PRIMARY KEY,
+    merchant_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    amount_paise INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    rail_ref TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS gateway_api_keys (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    key_id TEXT NOT NULL UNIQUE,
+    secret_hash TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER
+  );
+
+  CREATE TABLE IF NOT EXISTS gateway_webhooks (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    events_json TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS gateway_webhook_deliveries (
+    id TEXT PRIMARY KEY,
+    webhook_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    state TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
 `)
+
+/**
+ * Forward-only, additive migrations. Existing sandbox databases keep working;
+ * no column is ever dropped or rewritten.
+ */
+function hasColumn(table: string, column: string) {
+  return (db.prepare(`PRAGMA table_info(${table})`).all() as any[]).some((row) => row.name === column)
+}
+
+export function ensureColumn(table: string, column: string, ddl: string) {
+  if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`)
+}
+
+ensureColumn('external_identities', 'source', "TEXT NOT NULL DEFAULT 'SEED'")
+ensureColumn('external_identities', 'created_by', 'TEXT')
+ensureColumn('external_identities', 'verified', 'INTEGER NOT NULL DEFAULT 1')
+ensureColumn('gateway_users', 'business_name', 'TEXT')
+ensureColumn('gateway_users', 'kyc_state', "TEXT NOT NULL DEFAULT 'SANDBOX_VERIFIED'")
+ensureColumn('payment_links', 'customer_id', 'TEXT')
+ensureColumn('payment_links', 'product_id', 'TEXT')
+ensureColumn('gateway_payments', 'customer_id', 'TEXT')
 
 export function one<T = any>(sql: string, ...params: any[]): T | null {
   const row = db.prepare(sql).get(...params) as any

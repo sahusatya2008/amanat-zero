@@ -3,170 +3,775 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pay · SNSX Fin System · Amanat Pay Gateway</title>
+<title>Secure checkout · SNSX Fin System · Amanat Pay</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d192b'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='18' font-weight='700' fill='%233fe0b0' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E" />
+<meta name="robots" content="noindex,nofollow" />
 <style>
-  :root { color-scheme:dark; --bg:#07101f; --panel:#101b30; --line:#27405f; --text:#e9f1ff; --muted:#9db2d0; --mint:#3fe0b0; --gold:#ffcc66 }
-  * { box-sizing:border-box }
-  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;
-    background:radial-gradient(900px 500px at 50% -10%,#123 0,transparent 60%),var(--bg);
-    color:var(--text); font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace }
-  .card { width:100%; max-width:460px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px }
-  .brand { color:var(--mint); font-weight:700; font-size:12px; letter-spacing:.06em; text-transform:uppercase }
-  .badge { display:inline-block; border:1px solid var(--gold); color:var(--gold); padding:2px 8px; border-radius:999px; font-size:10px; margin-left:8px }
-  .product { margin:18px 0 8px; font-size:20px; font-weight:700 }
-  .amount { font-size:38px; font-weight:700; color:var(--mint); margin:6px 0 16px }
-  img { width:100%; max-height:220px; object-fit:cover; border-radius:10px; border:1px solid var(--line); margin-bottom:14px }
-  label { display:block; color:var(--muted); font-size:12px; margin:10px 0 4px }
-  input,select { width:100%; background:#0a1426; border:1px solid var(--line); color:var(--text); padding:10px; border-radius:8px; font:inherit }
-  button { width:100%; background:var(--mint); color:#04140f; border:0; border-radius:8px; padding:12px; font:inherit; font-weight:700; cursor:pointer; margin-top:14px }
-  button.secondary { background:transparent; color:var(--mint); border:1px solid var(--mint) }
-  .muted { color:var(--muted); font-size:12px }
-  .note { border:1px solid var(--gold); color:var(--gold); border-radius:8px; padding:10px; margin-top:14px; font-size:12px }
-  .ok { color:var(--mint) } .err { color:#ff7b8a }
-  pre { white-space:pre-wrap; word-break:break-word; background:#0a1426; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:11px }
-  a { color:var(--mint) }
-  .hidden { display:none }
+  :root {
+    color-scheme: dark;
+    --bg: #060d18; --bg2: #08131f; --panel: #0d192b; --panel2: #101f36;
+    --line: #1e3552; --line2: #27425f;
+    --text: #eef4ff; --muted: #93a8c6; --muted2: #6f86a6;
+    --mint: #3fe0b0; --mint2: #17b98b; --gold: #ffcc66; --red: #ff7b8a; --blue: #63a9ff;
+  }
+  * { box-sizing: border-box }
+  html, body { min-height: 100% }
+  body {
+    margin: 0; color: var(--text); font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(900px 520px at 50% -12%, #0d3a31 0, transparent 58%),
+      radial-gradient(700px 420px at 105% 108%, #102c4c 0, transparent 52%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--mint); text-decoration: none }
+  a:hover { text-decoration: underline }
+  button { font: inherit; cursor: pointer }
+  input, select { width: 100%; background: #081222; border: 1px solid var(--line); color: var(--text);
+    padding: 11px 12px; border-radius: 9px; font: inherit; outline: none; transition: border-color .15s, box-shadow .15s }
+  input:focus, select:focus { border-color: #2e6a8f; box-shadow: 0 0 0 3px #3fe0b014 }
+  input::placeholder { color: #5c7495 }
+  label { display: block; color: var(--muted); font-size: 12px; font-weight: 600; margin: 12px 0 5px }
+  .hidden { display: none !important }
+  .muted { color: var(--muted) }
+  .tiny { font-size: 11px }
+  .ok { color: var(--mint) } .err { color: var(--red) } .warn { color: var(--gold) }
+
+  /* top bar */
+  .topbar { border-bottom: 1px solid #14243c; background: #060d18cc; backdrop-filter: blur(14px); position: sticky; top: 0; z-index: 20 }
+  .topbar-in { width: min(1040px, 94vw); margin: 0 auto; height: 62px; display: flex; align-items: center; gap: 12px }
+  .brand { font-weight: 800; font-size: 15px; letter-spacing: .01em; white-space: nowrap }
+  .brand span { color: var(--mint) }
+  .brand small { display: block; color: var(--muted); font-weight: 500; font-size: 10px; letter-spacing: .04em }
+  .badge { border: 1px solid #5c4a1f; background: #2a220b; color: var(--gold); font-size: 9.5px; font-weight: 700;
+    padding: 3px 8px; border-radius: 999px; letter-spacing: .12em }
+  .secure { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11.5px }
+  .lock { width: 18px; height: 18px; border-radius: 50%; background: #0b2a22; color: var(--mint); display: grid; place-items: center; font-size: 9px }
+
+  /* layout */
+  .page { width: min(1040px, 94vw); margin: 0 auto; padding: 30px 0 40px }
+  .checkout { display: grid; grid-template-columns: 1.02fr .98fr; gap: 18px; align-items: start }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: 0 26px 70px #00000055; overflow: hidden }
+  .card-pad { padding: 22px }
+
+  /* order summary */
+  .merchant { display: flex; align-items: center; gap: 11px; padding-bottom: 16px; border-bottom: 1px solid #14243a }
+  .avatar { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 16px;
+    background: linear-gradient(135deg, #123b31, #0e2a44); color: var(--mint); border: 1px solid #1f5c49; flex: 0 0 auto }
+  .merchant b { display: block; font-size: 14px }
+  .merchant .meta { color: var(--muted); font-size: 11px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+  .verified { color: var(--mint); font-size: 10px; border: 1px solid #1f5c49; background: #0b2a22; border-radius: 999px; padding: 1px 7px }
+  .thumb { margin: 16px 0 0; border-radius: 13px; overflow: hidden; border: 1px solid var(--line); background: #081222; position: relative }
+  .thumb img { display: block; width: 100%; height: 190px; object-fit: cover }
+  .thumb .cap { position: absolute; left: 10px; bottom: 10px; background: #06101ce0; border: 1px solid var(--line);
+    color: var(--muted); font-size: 10px; padding: 3px 8px; border-radius: 999px }
+  .product { margin: 18px 0 3px; font-size: 19px; font-weight: 750; letter-spacing: -.01em }
+  .desc { color: var(--muted); font-size: 13px; min-height: 18px }
+  .amount-row { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 2px }
+  .amount { font-size: 38px; font-weight: 820; letter-spacing: -.035em; color: var(--mint) }
+  .amount-note { color: var(--muted2); font-size: 11px }
+  .fee-box { margin-top: 16px; border: 1px solid #14243a; border-radius: 11px; background: #0a1628; padding: 12px 13px; font-size: 12.5px }
+  .fee-line { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); padding: 3px 0 }
+  .fee-line b { color: var(--text); font-weight: 650 }
+  .fee-line.total { border-top: 1px dashed #223a58; margin-top: 7px; padding-top: 9px; color: var(--text) }
+  .fee-line.total b { color: var(--mint); font-size: 15px }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px }
+  .chip { border: 1px solid var(--line); background: #0a1628; color: var(--muted); border-radius: 999px; padding: 4px 9px; font-size: 10.5px }
+  .chip.good { border-color: #1f5c49; color: var(--mint); background: #0b2a22 }
+  .summary-foot { margin-top: 16px; padding-top: 14px; border-top: 1px solid #14243a; color: var(--muted2); font-size: 11px; display: flex; gap: 8px; align-items: flex-start }
+  .summary-foot .mini { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 7px; background: #0b2a22; color: var(--mint); display: grid; place-items: center; font-size: 10px }
+
+  /* payment side */
+  .pay-head { display: flex; align-items: center; gap: 10px; margin-bottom: 2px }
+  .pay-head h1 { font-size: 17px; margin: 0; letter-spacing: -.01em }
+  .pay-head .step { margin-left: auto; color: var(--muted2); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase }
+  .sub { color: var(--muted); font-size: 12.5px; margin: 6px 0 0 }
+  .section { border-top: 1px solid #14243a; margin-top: 16px; padding-top: 16px }
+  .section-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .09em; margin-bottom: 8px }
+
+  .tabs { display: flex; gap: 5px; background: #0a1628; border: 1px solid var(--line); border-radius: 10px; padding: 4px; margin: 12px 0 2px }
+  .tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 8px; border-radius: 7px; font-weight: 700; font-size: 12.5px }
+  .tabs button.on { background: #12283f; color: var(--text) }
+
+  .providers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px }
+  .provider { border: 1px solid var(--line); background: #0a1628; border-radius: 11px; padding: 11px; display: flex; gap: 9px; align-items: center; text-align: left; color: var(--text); transition: border-color .15s, background .15s }
+  .provider:hover { border-color: #2b5478 }
+  .provider.on { border-color: #2b9a72; background: #0b2a22; box-shadow: 0 0 0 1px #2b9a7233 }
+  .provider .logo { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 11px; flex: 0 0 auto; background: #10283f; color: var(--blue) }
+  .provider.on .logo { background: #123b31; color: var(--mint) }
+  .provider b { display: block; font-size: 12.5px }
+  .provider span { display: block; color: var(--muted); font-size: 10px }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent;
+    border-radius: 10px; padding: 12px 16px; font-weight: 750; font-size: 13.5px; transition: filter .15s, opacity .15s }
+  .btn.primary { width: 100%; background: linear-gradient(135deg, var(--mint), var(--mint2)); color: #04140f; margin-top: 16px }
+  .btn.primary:hover { filter: brightness(1.06) }
+  .btn.primary:disabled { opacity: .55; cursor: not-allowed }
+  .btn.ghost { background: #0b1729; border-color: var(--line); color: var(--text) }
+  .btn.soft { background: #0b2a22; border-color: #1f5c49; color: var(--mint) }
+  .btn.sm { padding: 7px 10px; font-size: 12px; border-radius: 8px }
+  .btn.link { background: transparent; border: 0; color: var(--mint); padding: 0; font-weight: 650; font-size: 12px; text-decoration: underline }
+
+  .wallet-box { display: flex; align-items: center; gap: 10px; background: #0a1628; border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; margin-top: 5px }
+  .wallet-box .dot { width: 26px; height: 26px; border-radius: 50%; background: #123b31; color: var(--mint); display: grid; place-items: center; font-size: 11px; flex: 0 0 auto }
+  .wallet-box b { display: block; font-size: 13px }
+  .wallet-box span { display: block; color: var(--muted); font-size: 10.5px }
+  .wallet-box .right { margin-left: auto; text-align: right; color: var(--mint); font-weight: 800; font-size: 13px }
+
+  .identity-line { display: flex; align-items: center; gap: 9px; border: 1px solid #1f5c49; background: #0b2a22; border-radius: 11px; padding: 10px 11px; font-size: 12px }
+  .identity-line .ic { width: 26px; height: 26px; border-radius: 8px; background: #123b31; display: grid; place-items: center; color: var(--mint); font-size: 11px }
+  .identity-line b { display: block; font-size: 12.5px } .identity-line span { color: var(--muted); font-size: 10.5px }
+  .identity-line button { margin-left: auto }
+
+  .note { border: 1px solid #2a4466; background: #0a1a2c; color: var(--muted); border-radius: 10px; padding: 10px 12px; font-size: 11.5px; margin-top: 12px }
+  .note b { color: var(--text) }
+  .alert { border-radius: 10px; padding: 10px 12px; font-size: 12px; margin-top: 12px; border: 1px solid #5b2630; background: #2a0f15; color: var(--red) }
+  .alert.gold { border-color: #5c4a1f; background: #2a220b; color: var(--gold) }
+
+  .demo-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
+  .demo-chip { border: 1px dashed #2a4466; background: transparent; color: var(--muted); border-radius: 999px; padding: 5px 9px; font-size: 10.5px }
+  .demo-chip:hover { border-color: var(--mint); color: var(--mint) }
+
+  .spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #04140f44; border-top-color: #04140f; animation: spin .7s linear infinite }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  .skeleton { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #0f1e33, #162a45, #0f1e33); background-size: 200% 100%; animation: shimmer 1.3s linear infinite }
+  @keyframes shimmer { to { background-position: -200% 0 } }
+  .center { text-align: center }
+
+  /* success */
+  .success { padding: 30px 24px; text-align: center }
+  .tick { width: 66px; height: 66px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, #4ff0bf, #129d76); color: #04140f; font-size: 30px; font-weight: 900;
+    box-shadow: 0 0 0 10px #3fe0b00f, 0 16px 40px #0a5c4a66; animation: pop .45s cubic-bezier(.2,.9,.3,1.3) }
+  @keyframes pop { 0% { transform: scale(.5); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+  .success h2 { margin: 0 0 4px; font-size: 21px }
+  .success .paid { color: var(--muted); font-size: 13px }
+  .success .big { font-size: 34px; font-weight: 820; letter-spacing: -.03em; margin: 10px 0 2px; color: var(--mint) }
+  .receipt { text-align: left; border: 1px solid var(--line); background: #0a1628; border-radius: 12px; margin-top: 20px; overflow: hidden }
+  .receipt .r-head { display: flex; align-items: center; gap: 8px; padding: 10px 13px; border-bottom: 1px dashed #223a58; color: var(--muted); font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase }
+  .receipt .r-body { padding: 12px 13px; display: grid; gap: 7px }
+  .r-line { display: flex; justify-content: space-between; gap: 14px; font-size: 12px }
+  .r-line span { color: var(--muted) } .r-line b { font-weight: 650; text-align: right; word-break: break-all }
+  .verify-ok { color: var(--mint); font-size: 11px; display: inline-flex; align-items: center; gap: 5px }
+  .success-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; justify-content: center }
+  .success-actions .btn { flex: 1 1 140px }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; background: #0c1b2e;
+    border: 1px solid var(--line); border-left: 3px solid var(--mint); border-radius: 9px; padding: 10px 15px;
+    box-shadow: 0 16px 50px #000a; font-size: 12.5px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px) }
+
+  .foot { width: min(1040px, 94vw); margin: 0 auto; padding: 0 0 34px; color: var(--muted2); font-size: 11px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center }
+  .foot .spacer { flex: 1 }
+  .dotline { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #2a4466; margin: 0 5px; vertical-align: middle }
+
+  @media (max-width: 860px) {
+    .checkout { grid-template-columns: 1fr }
+    .thumb img { height: 160px }
+    .secure span { display: none }
+  }
+  @media (max-width: 480px) {
+    .page { padding-top: 18px }
+    .card-pad { padding: 17px }
+    .amount { font-size: 32px }
+    .providers { grid-template-columns: 1fr }
+    .topbar-in { height: 56px }
+    .brand { font-size: 13.5px }
+    .brand small { font-size: 9px }
+  }
 </style>
 </head>
 <body>
-<div class="card">
-  <div class="brand">SNSX Fin System · Amanat Pay Gateway <span class="badge">SANDBOX</span></div>
 
-  <div id="loading" class="muted">Loading payment link…</div>
-
-  <div id="link" class="hidden">
-    <img id="photo" class="hidden" alt="Product photo" />
-    <div class="product" id="product"></div>
-    <div class="muted" id="description"></div>
-    <div class="amount" id="amount"></div>
-    <div class="muted">Paying <b id="merchant"></b></div>
-    <div class="muted" id="meta"></div>
-    <div class="note">Closed-loop sandbox. Only users with a connected SNSX Bank or Nadi Pay <b>sandbox identity</b> can pay. No real money moves.</div>
-
-    <div id="guest">
-      <label>Your registered phone</label>
-      <input id="phone" placeholder="+919900000001" />
-      <button id="signin" class="secondary">Sign in to pay</button>
-      <p class="muted">Not registered? <a href="/gateway">Create an account</a> first, then come back here.</p>
-    </div>
-
-    <div id="identity" class="hidden">
-      <h3 style="color:var(--mint)">Connect a settlement identity</h3>
-      <p class="muted">Choose the sandbox identity you want to pay with. No external app is contacted.</p>
-      <label>Provider</label>
-      <select id="provider"><option value="SNSX_BANK">SNSX Bank</option><option value="NADI_PAY">Nadi Pay</option></select>
-      <label>Registered phone</label>
-      <input id="identityPhone" placeholder="+919900000001" />
-      <button id="connect" class="secondary">Connect</button>
-      <button id="showDemo" class="secondary">Show sandbox identities</button>
-      <pre id="demoList" class="hidden"></pre>
-    </div>
-
-    <div id="ready" class="hidden">
-      <div class="muted">Paying with sandbox credits · <span id="wallet"></span></div>
-      <button id="pay">Pay now</button>
-    </div>
-
-    <div id="result" class="hidden"></div>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">SNSX <span>Fin System</span> · Amanat Pay<small>Payments with rules, not just a tap</small></div>
+    <span class="badge">SANDBOX</span>
+    <div class="secure"><span class="lock">▮</span><span>Signed receipt · Local rails only</span></div>
   </div>
-</div>
+</header>
+
+<main class="page">
+  <div class="checkout">
+
+    <!-- ======================= ORDER SUMMARY ======================= -->
+    <section class="card">
+      <div class="card-pad">
+        <div class="merchant">
+          <div class="avatar" id="merchantAvatar">A</div>
+          <div>
+            <b id="merchantName">Loading merchant…</b>
+            <div class="meta"><span id="merchantBusiness">—</span><span class="verified">Sandbox verified</span></div>
+          </div>
+        </div>
+
+        <div class="thumb hidden" id="thumb">
+          <img id="photo" alt="Product photo" />
+          <span class="cap">Product image · sandbox upload</span>
+        </div>
+
+        <div class="product" id="productName"><span class="skeleton" style="display:block;width:62%"></span></div>
+        <div class="desc" id="productDesc"></div>
+
+        <div class="amount-row">
+          <div class="amount" id="amount"><span class="skeleton" style="display:block;width:150px;height:34px"></span></div>
+        </div>
+        <div class="amount-note" id="amountNote">One-time sandbox payment</div>
+
+        <div class="fee-box">
+          <div class="fee-line"><span>Base amount</span><b id="feeBase">—</b></div>
+          <div class="fee-line"><span>Amanat platform fee on UPI-shaped payment</span><b>₹0.00</b></div>
+          <div class="fee-line"><span id="feeRailLabel">Partner/rail MDR</span><b id="feeRail">Not applicable — sandbox</b></div>
+          <div class="fee-line total"><span>Total payable</span><b id="feeTotal">—</b></div>
+        </div>
+
+        <div class="chips" id="chips"></div>
+
+        <div class="summary-foot">
+          <span class="mini">i</span>
+          <span><b>This is a closed-loop sandbox.</b> No real money, live UPI, bank API or external app is used. Paying here only moves sandbox credits between local accounts.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= PAYMENT PANEL ======================= -->
+    <section class="card">
+      <div class="card-pad">
+
+        <div id="loadingPane">
+          <div class="pay-head"><h1>Preparing checkout</h1></div>
+          <p class="sub">Fetching the signed payment link…</p>
+          <div class="section" style="display:grid;gap:10px">
+            <div class="skeleton" style="width:40%"></div>
+            <div class="skeleton" style="width:100%;height:38px"></div>
+            <div class="skeleton" style="width:100%;height:38px"></div>
+            <div class="skeleton" style="width:70%;height:38px"></div>
+          </div>
+        </div>
+
+        <div id="fatalPane" class="hidden center" style="padding:14px 0 6px">
+          <div style="font-size:34px;margin-bottom:8px">⚠</div>
+          <h1 style="font-size:18px;margin:0 0 6px">Checkout unavailable</h1>
+          <p class="sub" id="fatalMessage" style="margin-bottom:14px"></p>
+          <a class="btn ghost sm" href="/gateway">Go to Amanat dashboard</a>
+        </div>
+
+        <!-- sign in / quick register -->
+        <div id="authPane" class="hidden">
+          <div class="pay-head"><h1>Sign in to pay</h1><span class="step">Step 1 of 2</span></div>
+          <p class="sub">Use the phone linked to your SNSX Bank or Nadi Pay <b>sandbox</b> identity.</p>
+
+          <div class="tabs">
+            <button id="tabSignin" class="on">I have an account</button>
+            <button id="tabRegister">New here</button>
+          </div>
+
+          <div id="signinForm">
+            <label for="loginPhone">Registered phone</label>
+            <input id="loginPhone" inputmode="tel" autocomplete="tel" placeholder="+919900000001" />
+            <button class="btn primary" id="signinBtn">Continue</button>
+            <p class="tiny muted" style="margin-top:8px">No password or OTP in sandbox. Sign-in is phone-based only.</p>
+          </div>
+
+          <div id="registerForm" class="hidden">
+            <label for="regName">Your name</label>
+            <input id="regName" autocomplete="name" placeholder="Aarav Sharma" />
+            <label for="regPhone">Phone</label>
+            <input id="regPhone" inputmode="tel" autocomplete="tel" placeholder="+919900000001" />
+            <button class="btn primary" id="registerBtn">Create sandbox account &amp; continue</button>
+            <p class="tiny muted" style="margin-top:8px">Accounts start with ₹5,000 in sandbox credits. No real money and no KYC document required here.</p>
+          </div>
+
+          <div class="note"><b>Already registered at SNSX Bank or Nadi Pay?</b> That does not create an Amanat account by itself. Sign in here with the same phone, or add that phone to the local sandbox identity registry at the next step. No external app is contacted.</div>
+        </div>
+
+        <!-- connect identity -->
+        <div id="identityPane" class="hidden">
+          <div class="pay-head"><h1>Choose payment identity</h1><span class="step">Step 2 of 2</span></div>
+          <p class="sub">Pick the sandbox identity to debit. Any phone can be added to the local registry — the old “identity not found” failure is fixed.</p>
+
+          <div class="section" style="border-top:0;margin-top:12px;padding-top:0">
+            <div class="section-title">Provider</div>
+            <div class="providers">
+              <button class="provider on" data-provider="SNSX_BANK">
+                <span class="logo">SX</span><span><b>SNSX Bank</b><span>Sandbox identity</span></span>
+              </button>
+              <button class="provider" data-provider="NADI_PAY">
+                <span class="logo">NP</span><span><b>Nadi Pay</b><span>Sandbox identity</span></span>
+              </button>
+            </div>
+
+            <label for="identityPhone">Phone to match in the local registry</label>
+            <input id="identityPhone" inputmode="tel" placeholder="+919900000001" />
+            <p class="tiny muted" style="margin-top:6px">If this number is not in the registry yet, it is added locally as <b>self-declared</b>. That is not bank verification.</p>
+
+            <div class="demo-row" id="demoRow"></div>
+          </div>
+
+          <div id="identityError" class="alert hidden"></div>
+
+          <button class="btn primary" id="connectBtn">Connect &amp; continue</button>
+          <button class="btn ghost sm" id="backToPay" style="width:100%;margin-top:8px">Back</button>
+        </div>
+
+        <!-- ready to pay -->
+        <div id="payPane" class="hidden">
+          <div class="pay-head"><h1>Confirm payment</h1><span class="step">Ready</span></div>
+          <p class="sub">Review the debit and complete the sandbox payment.</p>
+
+          <div class="section" style="border-top:0;margin-top:14px;padding-top:0">
+            <div class="section-title">Paying with</div>
+            <div class="identity-line">
+              <span class="ic">✓</span>
+              <div><b id="payIdentityLabel">SNSX Bank</b><span id="payIdentityRef">—</span></div>
+              <button class="btn link" id="changeIdentity">Change</button>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Sandbox wallet</div>
+            <div class="wallet-box">
+              <span class="dot">₹</span>
+              <div><b id="walletBalance">₹0.00</b><span>Available sandbox credits</span></div>
+              <span class="right" id="walletAfter">—</span>
+            </div>
+          </div>
+
+          <div id="payError" class="alert hidden"></div>
+          <div id="lowBalance" class="alert gold hidden">
+            <div id="lowBalanceText">Your sandbox balance is too low for this payment.</div>
+            <button class="btn soft sm" id="topupBtn" style="margin-top:8px">Add ₹1,000 sandbox credits</button>
+          </div>
+
+          <button class="btn primary" id="payBtn">Pay <span id="payBtnAmount">securely</span></button>
+          <p class="tiny muted center" style="margin-top:10px">Signed, idempotent and locally settled. No external app or bank API is contacted.</p>
+        </div>
+
+        <!-- success -->
+        <div id="successPane" class="hidden success">
+          <div class="tick">✓</div>
+          <h2>Payment successful</h2>
+          <p class="paid" id="successPaid">Paid to merchant</p>
+          <div class="big" id="successAmount">₹0.00</div>
+          <div class="verify-ok" id="verifyState"><span class="spinner" style="width:11px;height:11px;border-color:#3fe0b044;border-top-color:#3fe0b0"></span> Checking signature…</div>
+
+          <div class="receipt">
+            <div class="r-head"><span>▤</span><span>Sandbox receipt</span><span style="margin-left:auto" id="receiptState">SETTLED</span></div>
+            <div class="r-body">
+              <div class="r-line"><span>Receipt ID</span><b id="rId">—</b></div>
+              <div class="r-line"><span>Rail reference</span><b id="rRail">—</b></div>
+              <div class="r-line"><span>Provider</span><b id="rProvider">—</b></div>
+              <div class="r-line"><span>Platform fee</span><b id="rFee">₹0.00</b></div>
+              <div class="r-line"><span>Settled at</span><b id="rTime">—</b></div>
+            </div>
+          </div>
+
+          <div class="success-actions">
+            <button class="btn ghost sm" id="copyReceipt">Copy receipt ID</button>
+            <a class="btn soft sm" id="verifyLink" target="_blank" rel="noopener">Verify receipt</a>
+            <a class="btn ghost sm" href="/gateway">Dashboard</a>
+          </div>
+          <p class="tiny muted" style="margin-top:14px">Receipt signatures can be checked by anyone at the public verification endpoint. No real money moved.</p>
+        </div>
+
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <span>SNSX Fin System · Amanat Pay Gateway</span><span class="dotline"></span>
+  <span>Closed-loop sandbox · no real money · no RBI/NPCI approval claim</span>
+  <span class="spacer"></span>
+  <span>© 2026 Satya Narayan Sahu. All rights reserved. No license granted.</span>
+</footer>
+
+<div class="toast" id="toast"></div>
 
 <script>
+/* ------------------------------------------------------------------ */
+/* Setup                                                               */
+/* ------------------------------------------------------------------ */
 const $ = (id) => document.getElementById(id)
 const TOKEN_KEY = 'amanat_gateway_token'
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '')
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const inr = (paise) => '₹' + (Number(paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const dt = (ts) => ts ? new Date(ts).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'medium' }) : '—'
+
 let token = localStorage.getItem(TOKEN_KEY) || ''
 let link = null
+let me = null
+let provider = 'SNSX_BANK'
+let busy = false
+let completed = false
 
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const inr = (p) => '₹' + (Number(p || 0) / 100).toFixed(2)
+const panes = ['loadingPane', 'fatalPane', 'authPane', 'identityPane', 'payPane', 'successPane']
+function show(pane) {
+  for (const id of panes) $(id).classList.toggle('hidden', id !== pane)
+}
+
+function toast(message) {
+  const node = $('toast')
+  node.textContent = message
+  node.classList.add('show')
+  clearTimeout(toast.timer)
+  toast.timer = setTimeout(() => node.classList.remove('show'), 2600)
+}
 
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) }
   if (options.body) headers['content-type'] = 'application/json'
   if (token) headers['x-gateway-token'] = token
-  const res = await fetch(path, { ...options, headers })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`)
+  const response = await fetch(path, { ...options, headers })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const error = new Error(data?.error?.message || 'HTTP ' + response.status)
+    error.code = data?.error?.code || 'HTTP_ERROR'
+    error.status = response.status
+    throw error
+  }
   return data
 }
 
-async function load() {
-  try {
-    link = await api(`/api/gateway/links/${encodeURIComponent(slug)}`)
-    $('loading').classList.add('hidden')
-    $('link').classList.remove('hidden')
-    $('product').textContent = link.product_name
-    $('description').textContent = link.description || ''
-    $('amount').textContent = inr(link.amount_paise)
-    $('merchant').textContent = link.merchant_name
-    $('meta').textContent = `${link.settlement_provider} · ${link.state} · ${link.fee_policy}`
-    if (link.photo_url) { $('photo').src = link.photo_url; $('photo').classList.remove('hidden') }
-    if (link.state !== 'OPEN') { $('guest').innerHTML = '<div class="err">This link is no longer open.</div>'; return }
-    if (token) await afterLogin()
-  } catch (e) {
-    $('loading').textContent = 'This payment link could not be loaded: ' + e.message
-  }
+function setToken(value) {
+  token = value || ''
+  if (token) localStorage.setItem(TOKEN_KEY, token)
+  else localStorage.removeItem(TOKEN_KEY)
 }
 
-async function afterLogin() {
-  $('guest').classList.add('hidden')
-  const me = await api('/api/gateway/me')
-  if (!me.connections.length) {
-    $('identity').classList.remove('hidden')
-    $('ready').classList.add('hidden')
+/* ------------------------------------------------------------------ */
+/* Load link and restore session                                      */
+/* ------------------------------------------------------------------ */
+function fillSummary() {
+  $('merchantName').textContent = link.merchant_business || link.merchant_name
+  $('merchantBusiness').textContent = link.merchant_name
+  $('merchantAvatar').textContent = String(link.merchant_business || link.merchant_name || 'A').slice(0, 1).toUpperCase()
+  $('productName').textContent = link.product_name
+  $('productDesc').textContent = link.description || 'No description provided.'
+  $('amount').textContent = inr(link.amount_paise)
+  $('feeBase').textContent = inr(link.amount_paise)
+  $('feeTotal').textContent = inr(link.amount_paise)
+  $('payBtnAmount').textContent = inr(link.amount_paise)
+  $('amountNote').textContent = link.state === 'OPEN'
+    ? 'One-time sandbox payment · ' + expiryText()
+    : 'This payment link is ' + link.state.toLowerCase()
+
+  if (link.photo_url) {
+    $('photo').src = link.photo_url
+    $('thumb').classList.remove('hidden')
+  }
+
+  const chips = []
+  chips.push(`<span class="chip good">0% Amanat platform fee on UPI</span>`)
+  chips.push(`<span class="chip">${esc(link.settlement_provider === 'SNSX_BANK' ? 'SNSX Bank settlement' : 'Nadi Pay settlement')}</span>`)
+  if (Array.isArray(link.conditions)) {
+    for (const condition of link.conditions) {
+      const labels = {
+        single_use: 'Single use',
+        require_snsx_identity: 'SNSX Bank identity required',
+        require_nadi_identity: 'Nadi Pay identity required',
+        max_payments: 'Limited payments',
+      }
+      chips.push(`<span class="chip">${esc(labels[condition.type] || condition.type)}</span>`)
+    }
+  }
+  if (link.customer_id) chips.push('<span class="chip">Customer-bound link</span>')
+  $('chips').innerHTML = chips.join('')
+}
+
+function expiryText() {
+  if (!link?.expires_at) return 'no expiry'
+  const remaining = link.expires_at - Date.now()
+  if (remaining <= 0) return 'expired'
+  const hours = Math.floor(remaining / 3_600_000)
+  if (hours >= 48) return 'expires in ' + Math.floor(hours / 24) + 'd ' + (hours % 24) + 'h'
+  if (hours >= 1) return 'expires in ' + hours + 'h ' + Math.floor((remaining % 3_600_000) / 60_000) + 'm'
+  return 'expires in ' + Math.max(1, Math.floor(remaining / 60_000)) + 'm'
+}
+
+async function loadLink() {
+  try {
+    link = await api('/api/gateway/links/' + encodeURIComponent(slug))
+  } catch (error) {
+    $('loadingPane').classList.add('hidden')
+    show('fatalPane')
+    $('fatalMessage').textContent = error.message || 'This payment link could not be loaded.'
     return
   }
-  $('identity').classList.add('hidden')
-  $('ready').classList.remove('hidden')
-  $('wallet').textContent = inr(me.wallet.balance_paise) + ' available'
-}
+  fillSummary()
 
-$('signin').onclick = async () => {
+  if (link.state !== 'OPEN') {
+    show('fatalPane')
+    $('fatalMessage').textContent = link.state === 'CLOSED'
+      ? 'This payment link has been closed by the merchant.'
+      : 'This payment link is no longer open.'
+    return
+  }
+  if (link.expires_at && Date.now() > link.expires_at) {
+    show('fatalPane')
+    $('fatalMessage').textContent = 'This payment link expired on ' + dt(link.expires_at) + '.'
+    return
+  }
+
+  if (!token) { show('authPane'); return }
   try {
-    const r = await api('/api/gateway/login', { method:'POST', body:JSON.stringify({ phone: $('phone').value }) })
-    token = r.token; localStorage.setItem(TOKEN_KEY, token); await afterLogin()
-  } catch (e) { alert(e.message) }
-}
-$('showDemo').onclick = async () => {
-  try {
-    const demo = await api('/api/gateway/demo-identities')
-    $('demoList').textContent = demo.map(d => `${d.provider} · ${d.phone} · ${d.account_ref}`).join('\n')
-    $('demoList').classList.toggle('hidden')
-  } catch (e) { alert(e.message) }
-}
-$('connect').onclick = async () => {
-  try {
-    await api('/api/gateway/connect', { method:'POST', body:JSON.stringify({ provider: $('provider').value, phone: $('identityPhone').value }) })
-    await afterLogin()
-  } catch (e) { alert(e.message) }
-}
-$('pay').onclick = async () => {
-  try {
-    const key = 'amanat_pay_' + slug
-    let idempotencyKey = sessionStorage.getItem(key)
-    if (!idempotencyKey) { idempotencyKey = crypto.randomUUID(); sessionStorage.setItem(key, idempotencyKey) }
-    const result = await api('/api/gateway/pay', { method:'POST', body:JSON.stringify({ slug, idempotency_key: idempotencyKey }) })
-    $('ready').classList.add('hidden')
-    $('result').classList.remove('hidden')
-    $('result').innerHTML = `<div class="ok">Payment settled in sandbox.</div>
-      <pre>${esc(JSON.stringify({
-        receipt_id: result.receipt_id,
-        state: result.payment.state,
-        amount: inr(result.payment.amount_paise),
-        rail_ref: result.payment.rail_ref,
-        platform_fee_paise: result.payment.platform_fee_paise,
-        settlement_state: result.settlement?.state,
-        replayed: !!result.replayed,
-      }, null, 2))}</pre>
-      <p class="muted">Verify at <a href="/api/gateway/payments/${esc(result.receipt_id)}/verify">/api/gateway/payments/${esc(result.receipt_id)}/verify</a></p>`
-  } catch (e) {
-    $('result').classList.remove('hidden')
-    $('result').innerHTML = `<div class="err">${esc(e.message)}</div>`
+    await refreshSession()
+  } catch {
+    setToken('')
+    show('authPane')
   }
 }
 
-load()
+/* ------------------------------------------------------------------ */
+/* Auth                                                               */
+/* ------------------------------------------------------------------ */
+$('tabSignin').onclick = () => {
+  $('tabSignin').classList.add('on'); $('tabRegister').classList.remove('on')
+  $('signinForm').classList.remove('hidden'); $('registerForm').classList.add('hidden')
+}
+$('tabRegister').onclick = () => {
+  $('tabRegister').classList.add('on'); $('tabSignin').classList.remove('on')
+  $('registerForm').classList.remove('hidden'); $('signinForm').classList.add('hidden')
+}
+
+$('signinBtn').onclick = async () => {
+  const phone = $('loginPhone').value.trim()
+  if (!phone) { $('loginPhone').focus(); return }
+  const button = $('signinBtn')
+  button.disabled = true; button.innerHTML = '<span class="spinner"></span> Signing in…'
+  try {
+    const result = await api('/api/gateway/login', { method: 'POST', body: JSON.stringify({ phone }) })
+    setToken(result.token)
+    await refreshSession()
+  } catch (error) {
+    toast(error.message)
+  } finally {
+    button.disabled = false; button.textContent = 'Continue'
+  }
+}
+
+$('registerBtn').onclick = async () => {
+  const name = $('regName').value.trim()
+  const phone = $('regPhone').value.trim()
+  if (!name || !phone) { toast('Name and phone are required'); return }
+  const button = $('registerBtn')
+  button.disabled = true; button.innerHTML = '<span class="spinner"></span> Creating account…'
+  try {
+    const result = await api('/api/gateway/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, phone, role: 'customer' }),
+    })
+    setToken(result.token)
+    await refreshSession()
+  } catch (error) {
+    toast(error.message)
+  } finally {
+    button.disabled = false; button.textContent = 'Create sandbox account & continue'
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Session and identity                                               */
+/* ------------------------------------------------------------------ */
+async function refreshSession() {
+  me = await api('/api/gateway/me')
+  if (me.user.role === 'merchant' && me.user.id === link.merchant_id) {
+    show('fatalPane')
+    $('fatalMessage').textContent = 'You are signed in as the merchant who owns this link. Use a customer account to test checkout.'
+    return
+  }
+  if (!me.connections || !me.connections.length) {
+    show('identityPane')
+    prepareIdentityPane()
+    return
+  }
+  show('payPane')
+  renderPayPane()
+}
+
+function prepareIdentityPane() {
+  $('identityError').classList.add('hidden')
+  const phone = me?.user?.phone_masked || ''
+  $('identityPhone').value = ''
+  $('identityPhone').placeholder = phone && phone !== '—' ? 'Your registered number, e.g. ' + phone : '+919900000001'
+  loadDemoIdentities()
+}
+
+async function loadDemoIdentities() {
+  try {
+    const demo = await api('/api/gateway/demo-identities')
+    $('demoRow').innerHTML = demo.slice(0, 6).map((identity) =>
+      `<button class="demo-chip" data-demo-provider="${esc(identity.provider)}" data-demo-phone="${esc(identity.phone)}">` +
+      `${esc(identity.provider === 'SNSX_BANK' ? 'SNSX' : 'Nadi')} ${esc(identity.phone)}</button>`).join('')
+    document.querySelectorAll('[data-demo-provider]').forEach((button) => {
+      button.onclick = () => {
+        provider = button.dataset.demoProvider
+        document.querySelectorAll('.provider').forEach((node) => node.classList.toggle('on', node.dataset.provider === provider))
+        $('identityPhone').value = button.dataset.demoPhone
+        $('identityPhone').focus()
+      }
+    })
+  } catch {
+    $('demoRow').innerHTML = ''
+  }
+}
+
+document.querySelectorAll('.provider').forEach((button) => {
+  button.onclick = () => {
+    provider = button.dataset.provider
+    document.querySelectorAll('.provider').forEach((node) => node.classList.toggle('on', node === button))
+  }
+})
+
+$('backToPay').onclick = () => { show('payPane'); renderPayPane() }
+
+$('connectBtn').onclick = async () => {
+  const phone = $('identityPhone').value.trim()
+  if (!phone) { $('identityPhone').focus(); return }
+  const button = $('connectBtn')
+  button.disabled = true; button.innerHTML = '<span class="spinner"></span> Connecting sandbox identity…'
+  $('identityError').classList.add('hidden')
+  try {
+    // The backend adds a missing phone to the local sandbox registry by default.
+    const connection = await api('/api/gateway/connect', {
+      method: 'POST',
+      body: JSON.stringify({ provider, phone, holder_name: me?.user?.name, auto_provision: true }),
+    })
+    toast(connection.already_connected ? 'Identity already connected' : 'Sandbox identity connected')
+    await refreshSession()
+  } catch (error) {
+    $('identityError').classList.remove('hidden')
+    $('identityError').textContent = error.message
+  } finally {
+    button.disabled = false; button.textContent = 'Connect & continue'
+  }
+}
+
+function renderPayPane() {
+  const connection = me.connections[0]
+  $('payIdentityLabel').textContent = connection.provider_label || connection.provider
+  $('payIdentityRef').textContent = `${connection.holder_name || 'Sandbox holder'} · ${connection.account_ref_masked || '—'} · ${connection.verified ? 'registry verified' : 'self-declared'}`
+  const balance = me.wallet.balance_paise
+  $('walletBalance').textContent = inr(balance)
+  const after = balance - link.amount_paise
+  $('walletAfter').textContent = after >= 0 ? inr(after) + ' left' : 'short by ' + inr(Math.abs(after))
+  $('walletAfter').style.color = after >= 0 ? 'var(--mint)' : 'var(--red)'
+  $('lowBalance').classList.toggle('hidden', after >= 0)
+  $('lowBalanceText').textContent = `This payment needs ${inr(link.amount_paise)} but your sandbox wallet has ${inr(balance)}. Add credits to continue.`
+  $('payError').classList.add('hidden')
+  $('payBtn').disabled = false
+}
+
+$('changeIdentity').onclick = () => { show('identityPane'); prepareIdentityPane() }
+
+$('topupBtn').onclick = async () => {
+  const button = $('topupBtn')
+  button.disabled = true; button.textContent = 'Adding credits…'
+  try {
+    await api('/api/gateway/topup', { method: 'POST', body: JSON.stringify({ amount_paise: 100_000 }) })
+    me = await api('/api/gateway/me')
+    renderPayPane()
+    toast('₹1,000 sandbox credits added')
+  } catch (error) {
+    toast(error.message)
+  } finally {
+    button.disabled = false; button.textContent = 'Add ₹1,000 sandbox credits'
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Pay                                                                */
+/* ------------------------------------------------------------------ */
+$('payBtn').onclick = async () => {
+  if (busy) return
+  busy = true
+  const button = $('payBtn')
+  button.disabled = true
+  button.innerHTML = '<span class="spinner"></span> Processing sandbox payment…'
+  $('payError').classList.add('hidden')
+
+  const storageKey = 'amanat_idem_' + slug
+  let idempotencyKey = sessionStorage.getItem(storageKey)
+  if (!idempotencyKey) {
+    idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random())
+    sessionStorage.setItem(storageKey, idempotencyKey)
+  }
+
+  try {
+    const result = await api('/api/gateway/pay', {
+      method: 'POST',
+      body: JSON.stringify({ slug, idempotency_key: idempotencyKey }),
+      headers: { 'idempotency-key': idempotencyKey },
+    })
+    completed = true
+    sessionStorage.removeItem(storageKey)
+    renderSuccess(result)
+  } catch (error) {
+    $('payError').classList.remove('hidden')
+    $('payError').textContent = error.message
+    if (error.code === 'INSUFFICIENT_FUNDS') {
+      me = await api('/api/gateway/me').catch(() => me)
+      renderPayPane()
+    }
+    if (error.code === 'NO_IDENTITY') {
+      show('identityPane'); prepareIdentityPane()
+    }
+    if (error.code === 'LINK_CLOSED' || error.code === 'LINK_EXPIRED') {
+      show('fatalPane')
+      $('fatalMessage').textContent = error.message
+    }
+    button.disabled = false
+    button.innerHTML = 'Pay ' + inr(link.amount_paise) + ' securely'
+    busy = false
+  }
+}
+
+function renderSuccess(result) {
+  show('successPane')
+  const payment = result.payment
+  $('successPaid').textContent = 'Paid to ' + (link.merchant_business || link.merchant_name)
+  $('successAmount').textContent = inr(payment.amount_paise)
+  $('receiptState').textContent = payment.state
+  $('rId').textContent = result.receipt_id
+  $('rRail').textContent = payment.rail_ref
+  $('rProvider').textContent = payment.provider === 'SNSX_BANK' ? 'SNSX Bank' : 'Nadi Pay'
+  $('rFee').textContent = inr(payment.platform_fee_paise)
+  $('rTime').textContent = dt(payment.settled_at || payment.created_at)
+  $('verifyLink').href = '/api/gateway/payments/' + encodeURIComponent(result.receipt_id) + '/verify'
+
+  const verifyTarget = $('verifyState')
+  api('/api/gateway/payments/' + encodeURIComponent(result.receipt_id) + '/verify')
+    .then((check) => {
+      verifyTarget.innerHTML = check.ok
+        ? '<span>✓</span> Signature verified by the public receipt endpoint'
+        : '<span>⚠</span> Signature check failed'
+      verifyTarget.style.color = check.ok ? 'var(--mint)' : 'var(--red)'
+    })
+    .catch(() => {
+      verifyTarget.innerHTML = '<span>⚠</span> Could not reach the verification endpoint'
+      verifyTarget.style.color = 'var(--gold)'
+    })
+
+  $('copyReceipt').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(result.receipt_id)
+      toast('Receipt ID copied')
+    } catch {
+      toast(result.receipt_id)
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Boot                                                               */
+/* ------------------------------------------------------------------ */
+if (!slug) {
+  show('fatalPane')
+  $('fatalMessage').textContent = 'No payment link was provided.'
+} else {
+  loadLink()
+}
 </script>
 </body>
 </html>
