@@ -124,10 +124,10 @@ If that sentence is true in a sandbox with signed attestations and a simulated e
 
 ## 10. Amanat Zero go-to-market update
 
-**Opening line:** “Zero fee on UPI payments. Proof on every payment.”
+**Opening line:** “0% Amanat platform fee on UPI payments. Proof on every payment.”
 
 - The 0% UPI promise is the **hook**; mandate, escrow and receipts are the **product**.
 - Monetisation is **platform SaaS**, not per-payment payer fees — see [`AMANAT_ZERO.md`](AMANAT_ZERO.md).
 - Lead with gig/service platforms: they feel both MDR and dispute cost.
 - Cards, netbanking and wallets are presented as **roadmap adapters**, never as launch claims.
-- Any competitor copying “zero fee” still has to copy the consent ledger, attestation graph and portable receipts.
+- Any competitor copying “zero platform fee” still has to copy the consent ledger, attestation graph and portable receipts.

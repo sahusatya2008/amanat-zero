@@ -22,18 +22,20 @@ export class AppError extends Error {
   }
 }
 
+/** `fee_paise` is the Amanat platform fee only, never partner/rail MDR. */
 export const RAILS = [
   {
     id: 'upi',
-    label: 'UPI / UPI Autopay',
+    label: 'UPI / UPI Autopay (0% Amanat fee)',
     fee_paise: 0,
     zero_fee: true,
     settlement: 'INSTANT',
     real: false,
+    fee_note: 'NPCI/partner MDR on select P2M transactions is disclosed separately when live; implementation date pending as of 25 Nov 2026.',
   },
-  { id: 'card', label: 'Cards (partner, later)', fee_paise: 200, zero_fee: false, settlement: 'SIMULATED', real: false },
-  { id: 'netbanking', label: 'Netbanking (aggregator, later)', fee_paise: 100, zero_fee: false, settlement: 'SIMULATED', real: false },
-  { id: 'wallet', label: 'Wallet (PPI partner, later)', fee_paise: 150, zero_fee: false, settlement: 'SIMULATED', real: false },
+  { id: 'card', label: 'Cards (partner, later)', fee_paise: 200, zero_fee: false, settlement: 'SIMULATED', real: false, fee_note: 'Partner MDR/tokenisation costs apply.' },
+  { id: 'netbanking', label: 'Netbanking (aggregator, later)', fee_paise: 100, zero_fee: false, settlement: 'SIMULATED', real: false, fee_note: 'Partner costs apply.' },
+  { id: 'wallet', label: 'Wallet (PPI partner, later)', fee_paise: 150, zero_fee: false, settlement: 'SIMULATED', real: false, fee_note: 'PPI partner costs apply.' },
 ]
 
 export function rails() {
@@ -657,7 +659,7 @@ export function overview() {
     active_locks: count("SELECT COUNT(*) AS n FROM escrow_locks WHERE state = 'ACTIVE'"),
     receipts: count('SELECT COUNT(*) AS n FROM receipts'),
     settled_paise: count("SELECT COALESCE(SUM(amount_paise),0) AS n FROM settlements WHERE state = 'SETTLED'"),
-    zero_fee_paise_saved: count(`SELECT COALESCE(SUM(s.fee_paise),0) AS n
+    platform_fee_paise: count(`SELECT COALESCE(SUM(s.fee_paise),0) AS n
       FROM settlements s JOIN charges c ON c.id = s.charge_id WHERE c.rail = 'upi'`),
     sandbox_notice: 'No real money moves. All rail references are prefixed SANDBOX-.',
   }

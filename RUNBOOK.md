@@ -63,7 +63,7 @@ proves the next charge is declined. It also verifies both hash chains.
 - Signed, independently verifiable receipts with Merkle-commitment selective disclosure
 - Seven condition types: invoice hash, delivery, attestation, minimum amount, payee allowlist, time window, geofence
 - Hash-chained consent and audit ledgers with verification
-- Four rail adapters: UPI (0 fee), cards, netbanking, wallets (fees shown)
+- Four rail adapters: UPI (0% Amanat platform fee), cards, netbanking, wallets (partner fees shown separately)
 - Browser workbench: WebCrypto key generation and client-side signing
 - Operator console, CSV exports, dual-control override recording
 

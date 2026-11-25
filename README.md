@@ -12,7 +12,7 @@ This folder is a **completely separate** project workspace. It is a sibling of
 - No changes to the running `nadi-pay` Docker container, its port `8000`, its
   database, its GitHub repository, or the `payments.snsx.earth` hostname/tunnel.
 - This project uses its own ports, its own database, its own credentials and its
-  own Git repository (created locally only when explicitly requested).
+  own private Git repository.
 - Nothing in this folder is deployed until separately and explicitly authorised.
 
 ## Status: spec complete + sandbox implemented
@@ -22,8 +22,8 @@ implementation** now exists in `src/`, `tests/` and `public/`. It is still
 deliberately:
 
 - **sandbox-only — no real money, no real UPI, no bank connection**,
-- **a local private Git repository only — no remote configured yet**,
-- **no Docker container, deployment or hosted address**,
+- **a private GitHub repository (`origin`), not a deployment**,
+- **no Docker container, hosted address or production keys**,
 - **no real-money, PSP or regulatory integration**.
 
 See [`RUNBOOK.md`](RUNBOOK.md) to run it. Real money moves only after legal
@@ -34,21 +34,22 @@ review, regulated partners and required approvals.
 | Document | What it covers |
 | --- | --- |
 | [`IDEA.md`](IDEA.md) | The thesis, the signed Mandate primitive, four pillars, differentiation, honest novelty statement |
-| [`AMANAT_ZERO.md`](AMANAT_ZERO.md) | The UPI-first, 0% payment-fee mode: honest zero-fee promise, rail strategy, SaaS monetisation |
+| [`AMANAT_ZERO.md`](AMANAT_ZERO.md) | The UPI-first mode: honest 0% platform-fee promise, rail strategy, SaaS monetisation |
 | [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md) | Actors, core objects, mandate lifecycle, seven journeys, FR/NFR, scope gates, UX principles |
 | [`TECHNICAL_ARCHITECTURE.md`](TECHNICAL_ARCHITECTURE.md) | Services, logical data model, cryptography, API surface, state machines, security controls, build order |
 | [`LEGAL_AND_COMPLIANCE.md`](LEGAL_AND_COMPLIANCE.md) | Indian regulatory map, hard boundaries, DPDP-by-design, contracts, path to real-money operation |
 | [`GO_TO_MARKET.md`](GO_TO_MARKET.md) | Positioning, priority segments, partners, commercial options, moat, risks, 90-day plan |
+| [`PARTNER_AND_REGULATORY_PLAN.md`](PARTNER_AND_REGULATORY_PLAN.md) | Bank/PA diligence, UPI Autopay design, escrow/reconciliation, DPDP, audit gates, RBI/IoRS application outline |
 | [`RUNBOOK.md`](RUNBOOK.md) | How to run, test and demo the working sandbox |
 | [`API.md`](API.md) | Endpoints, signed payloads, condition types, selective disclosure |
 
 ## One-sentence description
 
-**Amanat Zero** charges 0% on UPI payments and monetises the rules engine as SaaS
-to platforms. Underneath it, Amanat replaces the one-shot transaction with a
-**signed, revocable, condition-aware Mandate**: funds are committed with a
-regulated escrow partner and released only on verifiable attestations, while AI
-agents spend only through hard-capped child mandates and users own portable,
-verifiable receipts with selective disclosure.
+**Amanat Zero** charges 0% Amanat platform fee on UPI payments and monetises the
+rules engine as SaaS to platforms. Underneath it, Amanat replaces the one-shot
+transaction with a **signed, revocable, condition-aware Mandate**: funds are
+committed with a regulated escrow partner and released only on verifiable
+attestations, while AI agents spend only through hard-capped child mandates and
+users own portable, verifiable receipts with selective disclosure.
 
 Copyright © 2026 Satya Narayan Sahu. All rights reserved. No license granted.

@@ -85,7 +85,7 @@ export function createServer() {
           tagline: 'Pay with rules, not just a tap.',
           phase: 'sandbox',
           real_money: false,
-          fee_policy: '0% on UPI; other rails show fees explicitly',
+          fee_policy: '0% Amanat platform fee on UPI; partner/rail MDR shown separately when live',
           rails: core.rails(),
           admin_token_env: 'AMANAT_ADMIN_TOKEN',
         })

@@ -12,6 +12,10 @@ Base URL: `http://127.0.0.1:8811` (configurable with `AMANAT_PORT`).
 - Every signed object uses **canonical JSON** (recursive key sort) with a domain
   prefix: `DOMAIN + ':' + canonical(fields)`.
 - `id = sha256(domainPayload)`; `sig = base64(Ed25519 sign(domainPayload))`.
+- `fee_paise` in rail metadata and receipts means **Amanat platform fee only**.
+  UPI is `0`. Partner/rail MDR is not simulated and must be disclosed separately
+  in any real integration. See
+  [`PARTNER_AND_REGULATORY_PLAN.md`](PARTNER_AND_REGULATORY_PLAN.md).
 
 ## Endpoints
 

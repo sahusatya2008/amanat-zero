@@ -137,7 +137,7 @@ Amanat’s legal strategy is not to argue around regulation; it is to **sit insi
 
 ## 10. The zero-fee claim
 
-- **UPI currently has no MDR.** Charging no per-payment fee on UPI is lawful and honest, provided terms do not promise “free forever”.
+- **Amanat charges no platform fee on UPI.** NPCI has notified MDR on select UPI P2M transactions above ₹2,000, but implementation was deferred post-Diwali to a date to be notified separately. The honest claim is “0% Amanat platform fee”, not “free UPI”. Rail/partner charges must be disclosed separately. See [`PARTNER_AND_REGULATORY_PLAN.md`](PARTNER_AND_REGULATORY_PLAN.md).
 - The platform’s revenue is a **SaaS fee to platforms** for the rules engine, not a hidden charge on payers.
 - **Cards and wallets are not zero-fee**: MDR and partner costs apply. Marketing must never generalise the UPI promise to those rails.
 - Fee disclosure is part of the mandate summary: the payer always sees `fee_paise` before signing.

@@ -152,9 +152,12 @@ Real-money operation is a later, separately authorised phase with a regulated pa
 
 ## 10. Amanat Zero — the launch mode
 
-The product will launch as **Amanat Zero**: a UPI-first mode with **0% fee on UPI
-payments**. UPI has no MDR, so this promise is real; the company is funded by a
-SaaS fee to platforms for the mandate, escrow, attestation and receipt engine —
-never by charging payers for revoking consent. Cards, netbanking and wallets are
-later adapters, not launch promises. Zero fee opens the door; the mandate moat
-closes the deal. See [`AMANAT_ZERO.md`](AMANAT_ZERO.md).
+The product will launch as **Amanat Zero**: a UPI-first mode with **0% Amanat
+platform fee on UPI payments**. The company is funded by a SaaS fee to platforms
+for the mandate, escrow, attestation and receipt engine — never by charging
+payers for revoking consent. NPCI has notified MDR on select UPI merchant
+transactions, so marketing must never say “free UPI”; rail/partner charges are
+disclosed separately. Cards, netbanking and wallets are later adapters, not
+launch promises. Zero platform fee opens the door; the mandate moat closes the
+deal. See [`AMANAT_ZERO.md`](AMANAT_ZERO.md) and
+[`PARTNER_AND_REGULATORY_PLAN.md`](PARTNER_AND_REGULATORY_PLAN.md).

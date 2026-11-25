@@ -1,31 +1,38 @@
-# Amanat Zero — UPI-first, 0% payment fee
+# Amanat Zero — UPI-first, 0% platform fee
 
 > **Copyright © 2026 Satya Narayan Sahu. All rights reserved. No license granted.**
 >
-> Status: **product decision appended to the specification. No code exists yet.**
+> Status: **product decision in the specification; working sandbox implemented.**
+> No real money, no partner, no deployment.
 
 ---
 
 ## 1. The decision
 
-Amanat will launch with a **UPI-first, zero-payment-fee mode** called **Amanat Zero**.
+Amanat will launch with a **UPI-first, zero-platform-fee mode** called **Amanat Zero**.
 
-> **Amanat Zero charges 0% on UPI payments. Platforms pay a SaaS fee for the rules engine — mandates, escrow, attestations and receipts.**
+> **Amanat Zero charges 0% Amanat platform fee on UPI payments. Platforms pay a SaaS fee for the rules engine — mandates, escrow, attestations and receipts.**
 
-The mandate layer remains the moat. Zero fee is the distribution hook, not the business model.
+The mandate layer remains the moat. Zero platform fee is the distribution hook,
+not the business model. Rail and partner charges are never hidden.
 
 ---
 
 ## 2. What “0% fee” honestly means
 
-| Claim | Truth |
+| Claim | Truth as of 25 Nov 2026 |
 | --- | --- |
-| “Zero platform fee on UPI” | **True.** UPI has no MDR. We do not add a per-payment fee. |
+| “0% Amanat platform fee on UPI” | **True.** Amanat adds no platform fee per UPI payment. |
+| “UPI is free / zero cost UPI” | **Unsafe.** NPCI has notified MDR on select UPI P2M transactions above ₹2,000, but implementation was deferred post-Diwali to a date to be notified separately. Never say “free UPI”. |
 | “Zero cost to run the company” | **False.** Infrastructure, security, compliance and support cost money. |
 | “Zero fee on cards” | **False.** Cards carry MDR and tokenisation costs. Never promise this. |
-| “Zero fee forever” | Only while UPI MDR remains zero and platform SaaS covers costs. Policy can change; terms must say so. |
+| “Zero fee forever” | **False as a blanket claim.** Policy and partner costs can change; terms must say so. |
 
-**User-facing promise:** “No fee on UPI payments.” Never “free forever, everything free.”
+**User-facing promise:** “No Amanat fee on UPI payments. Any rail or partner
+charge is shown before you sign.” Never “free forever, everything free.”
+
+See [`PARTNER_AND_REGULATORY_PLAN.md`](PARTNER_AND_REGULATORY_PLAN.md) for the
+NPCI source register and fee-disclosure design.
 
 ---
 
@@ -41,14 +48,15 @@ Amanat mandate engine  ← the product
         │  rail instruction
         ▼
 Rail adapters (swap without changing the engine)
-  • UPI / UPI Autopay   → 0% MDR, instant, near-universal bank reach
+  • UPI / UPI Autopay   → 0% Amanat platform fee; partner MDR disclosed separately
   • IMPS / bank escrow  → conditional hold and settlement
   • Cards               → later, via partner, MDR applies
   • Netbanking          → later, via aggregator
   • Wallets             → later, via PPI partner, deprioritised
 ```
 
-**One UPI integration through a bank/PSP partner reaches almost every Indian bank.** We do not integrate 100 banks separately.
+**One UPI integration through a bank/PSP partner reaches almost every Indian
+bank.** We do not integrate 100 banks separately.
 
 ---
 
@@ -62,7 +70,8 @@ Rail adapters (swap without changing the engine)
 | Attestation verification | Attestor or payee, optional | Optional premium trust service |
 | Receipt verification | Verifier, free to payer | Proof should stay free for the user |
 
-**Never charge for revocation, consent withdrawal, or withholding a failed attestation.** That would make the moat a trap.
+**Never charge for revocation, consent withdrawal, or withholding a failed
+attestation.** That would make the moat a trap.
 
 ---
 
@@ -82,19 +91,19 @@ Speed comes from not adding friction, not from claiming to beat the UPI rail.
 ## 6. What is built now vs later
 
 ### Built now (fully functional sandbox, no real money)
-- 0% UPI checkout simulation with instant settlement receipts
+- 0% Amanat platform fee UPI simulation with instant settlement receipts
 - Signed mandates, revocation, child mandates
-- Signed attestations and condition evaluation
+- Signed attestations and seven condition types
 - Simulated escrow lock/release and rail adapters for UPI, cards, netbanking, wallets
-- Receipt vault with verification
+- Receipts with Merkle-commitment selective disclosure
 - Hash-chained consent and audit ledgers
-- Operator console and end-to-end tests
+- Browser WebCrypto workbench, operator console and end-to-end tests
 
-### Later (after partners and approvals)
+### Later (after partners, legal review and approvals)
 - Real UPI/Autopay adapter via bank/PSP
-- Real partner-bank escrow
+- Real partner-bank escrow with signed settlement confirmation
 - Real card/netbanking/wallet adapters
-- DPDP consent manager and selective disclosure
+- DPDP-aligned consent flows; no claim of Consent Manager registration
 - Security audit and limited pilot
 
 ---
@@ -103,7 +112,7 @@ Speed comes from not adding friction, not from claiming to beat the UPI rail.
 
 A plain zero-fee gateway is a commodity and will be copied. Amanat Zero is different because:
 
-1. **Zero fee gets the meeting.** Mandates, escrow and receipts win the customer.
+1. **Zero platform fee gets the meeting.** Mandates, escrow and receipts win the customer.
 2. **Disputes are prevented**, not reconciled afterwards.
 3. **AI agents can spend safely** for the first time in India.
 4. **Users own portable proof** of every settlement.
@@ -117,6 +126,8 @@ A plain zero-fee gateway is a commodity and will be copied. Amanat Zero is diffe
 - No claim of RBI/NPCI approval.
 - No wallet, PPI, lending, crypto or cross-border movement.
 - No card data stored; tokenisation only through a future partner.
-- No “zero fee” claim applied to cards or any rail with MDR.
+- No “zero fee” claim applied to cards, wallets or any rail with MDR.
+- Rail/partner fees are disclosed separately from Amanat’s 0% platform fee.
 
-See [`LEGAL_AND_COMPLIANCE.md`](LEGAL_AND_COMPLIANCE.md).
+See [`LEGAL_AND_COMPLIANCE.md`](LEGAL_AND_COMPLIANCE.md) and
+[`PARTNER_AND_REGULATORY_PLAN.md`](PARTNER_AND_REGULATORY_PLAN.md).
