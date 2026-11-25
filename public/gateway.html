@@ -651,11 +651,23 @@ function viewPayouts() {
     <tbody>${state.payouts.map((p) => `<tr><td><code>${esc(short(p.id, 16))}</code></td><td>${money(p.amount_paise)}</td><td>${esc(p.provider_label || p.provider)}</td><td class="mono">${esc(p.account_ref_masked || '—')}</td><td>${statePill(p.state)}</td><td class="muted">${esc(short(p.rail_ref, 22))}</td><td class="muted">${dt(p.created_at)}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="empty">No payouts yet</div>'
   const conns = state.me.connections || []
-  const requestRows = state.requests.filter((r) => r.status !== 'ACCEPTED')
-  const statusPanel = conns.length || requestRows.length ? `<div class="list">${[
+  const matching = state.available.filter((a) => a.state !== 'CONNECTED')
+  const statusPanel = conns.length || matching.length ? `<div class="list">${[
     ...conns.map((c) => `<div class="item"><div class="top"><b>${esc(c.provider_label)} · ${esc(c.account_ref_masked)}</b>${statePill('ACCEPTED')}</div><div class="meta">Accepted ${dt(c.accepted_at)} · request ${esc(c.request_id || '—')}</div></div>`),
-    ...requestRows.map((r) => `<div class="item"><div class="top"><b>${esc(r.provider_label)} · ${esc(r.account_ref_masked)}</b>${statePill(r.status)}</div><div class="meta">${esc(r.request_ref)} · ${dt(r.decided_at || r.requested_at)}${r.decision_reason ? ' · ' + esc(r.decision_reason) : ''}</div></div>`),
-  ].join('')}</div>` : '<div class="empty">No matching partner accounts yet.</div>'
+    ...matching.map((a) => {
+      const action = a.state === 'AVAILABLE'
+        ? `<button class="btn sm" data-request="${esc(a.id)}">Request connection</button>`
+        : a.state === 'REJECTED'
+          ? `<button class="btn sm" data-request="${esc(a.id)}">Request again</button>`
+          : a.state === 'PENDING'
+            ? '<span class="pill wait">Waiting for partner app</span>'
+            : '<span class="pill bad">Blocked by an existing connection</span>'
+      return `<div class="item"><div class="top"><b>${esc(a.provider_label)} · ${esc(a.account_ref_masked)}</b>${statePill(a.state)}</div>
+        <div class="meta">${esc(a.holder_name)} · registered phone ${esc(a.phone_masked)} · ${a.verified ? 'verified partner account' : 'unverified'}</div>
+        <div class="meta">${a.state === 'AVAILABLE' ? 'Visible because its phone exactly matches your Amanat phone.' : a.state === 'PENDING' ? 'The partner app must accept before this can receive payouts.' : a.decision_reason ? esc(a.decision_reason) : 'Not usable as a payout destination.'}</div>
+        <div class="acts">${action}</div></div>`
+    }),
+  ].join('')}</div>` : '<div class="empty">No partner account is registered with your exact Amanat phone yet. Register the same phone in the <a href="/partner" target="_blank">partner app</a> first — then request it here and accept it in the partner app.</div>'
   return `<div class="grid cols-2">
     <div class="card">
       <h3>Sandbox balance</h3><p class="sub">Payouts go only to an accepted partner connection</p>
@@ -671,7 +683,7 @@ function viewPayouts() {
       <p class="muted" style="font-size:11px">No real bank transfer. Payouts are local ledger entries and appear in the partner app.</p>
     </div>
     <div class="card"><h3>Payout history</h3><p class="sub">Sandbox only</p>${rows}</div>
-    <div class="card" style="grid-column:1/-1"><h3>Connection status at payouts</h3><p class="sub">Accepted, pending and rejected partner-account requests</p>${statusPanel}</div>
+    <div class="card" style="grid-column:1/-1"><h3>Payout destination status</h3><p class="sub">Only accepted connections can receive payouts. Matching accounts must be requested here and accepted in the partner app first.</p>${statusPanel}</div>
   </div>`
 }
 
