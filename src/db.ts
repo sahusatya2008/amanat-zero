@@ -422,6 +422,49 @@ db.exec(`
     ON gateway_connection_requests(user_id, provider, status);
   CREATE INDEX IF NOT EXISTS idx_conn_requests_external
     ON gateway_connection_requests(external_id, status);
+
+  /*
+   * Hosted-checkout payment intents. A guest payer is identified only by the
+   * phone whose SNSX / Nadi account must authorise the payment; no Amanat
+   * dashboard session, account token or web approval is created for them.
+   */
+  CREATE TABLE IF NOT EXISTS gateway_checkout_intents (
+    id TEXT PRIMARY KEY,
+    intent_ref TEXT NOT NULL UNIQUE,
+    slug TEXT NOT NULL,
+    link_id TEXT NOT NULL,
+    merchant_id TEXT NOT NULL,
+    payer_user_id TEXT,
+    payer_phone TEXT NOT NULL,
+    payer_name TEXT NOT NULL,
+    amount_paise INTEGER NOT NULL,
+    mode TEXT NOT NULL,
+    state TEXT NOT NULL,
+    polling_token TEXT NOT NULL UNIQUE,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    note_ids_json TEXT,
+    change_note_ids_json TEXT,
+    approval_ref TEXT,
+    receipt_ref TEXT,
+    rail_ref TEXT,
+    payment_id TEXT,
+    remote_state TEXT,
+    last_error TEXT,
+    meta_json TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    approved_at INTEGER,
+    paid_at INTEGER,
+    settled_at INTEGER,
+    expires_at INTEGER
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_checkout_intent_link
+    ON gateway_checkout_intents(link_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_checkout_intent_payer
+    ON gateway_checkout_intents(payer_phone, created_at);
+  CREATE INDEX IF NOT EXISTS idx_checkout_intent_state
+    ON gateway_checkout_intents(state, updated_at);
 `)
 
 /**
@@ -471,6 +514,11 @@ ensureColumn('external_identities', 'remote_user_id', 'TEXT')
 ensureColumn('external_identities', 'remote_metadata_json', 'TEXT')
 ensureColumn('gateway_connection_requests', 'remote_request_id', 'TEXT')
 ensureColumn('gateway_connection_requests', 'channel', "TEXT NOT NULL DEFAULT 'PARTNER_WEB'")
+ensureColumn('gateway_payments', 'payer_name', 'TEXT')
+ensureColumn('gateway_payments', 'payment_mode', "TEXT NOT NULL DEFAULT 'ACCOUNT_CONNECTION'")
+ensureColumn('gateway_payments', 'intent_ref', 'TEXT')
+ensureColumn('gateway_payments', 'change_note_ids_json', 'TEXT')
+ensureColumn('gateway_payments', 'receipt_ref', 'TEXT')
 
 /**
  * A registered phone can own several real SNSX Bank accounts (Nadi allows up

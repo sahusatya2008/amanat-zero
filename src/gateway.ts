@@ -2,6 +2,7 @@ import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import { canonical, DOMAIN, sha256 } from './crypto.ts'
 import { AppError, appendAudit, killSwitchOn, signAsServer, verifyAsServer } from './core.ts'
 import { many, one, run, transaction } from './db.ts'
+import { CHECKOUT_MODES, linkQrPayload } from './checkout.ts'
 import {
   cancelNadiLinkRequest,
   createNadiLinkRequest,
@@ -1368,9 +1369,24 @@ export function duplicateLink(token: string, id: string) {
 
 export function listLinks(token: string) {
   const user = getUserByToken(token)
-  const rows = user.role === 'merchant'
-    ? many<any>('SELECT * FROM payment_links WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 200', user.id)
-    : many<any>("SELECT * FROM payment_links WHERE state = 'OPEN' ORDER BY created_at DESC LIMIT 200")
+  if (user.role !== 'merchant') {
+    // Customers only see links that belong to them. Never expose the full
+    // open-link registry to a signed-in customer (or a merchant on the
+    // checkout surface): that is a cross-account data leak.
+    const rows = many<any>(
+      `SELECT DISTINCT l.* FROM payment_links l
+       LEFT JOIN gateway_payments p ON p.link_id = l.id AND p.payer_id = ?
+       WHERE l.customer_id = ? OR p.id IS NOT NULL
+       ORDER BY l.created_at DESC LIMIT 200`,
+      user.id,
+      user.id,
+    )
+    return rows.map(linkView)
+  }
+  const rows = many<any>(
+    'SELECT * FROM payment_links WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 200',
+    user.id,
+  )
   return rows.map(linkView)
 }
 
@@ -1386,14 +1402,16 @@ export function getLinkBySlug(slug: string) {
     brand: 'SNSX Fin System · Amanat Pay Gateway',
     sandbox: true,
     real_money: false,
-    fee_policy: '0% Amanat platform fee on UPI-shaped payments',
+    fee_policy: '0% Amanat platform fee on UPI',
+    payment_modes: CHECKOUT_MODES,
+    qr_payload: linkQrPayload(row),
     payer_requirement:
-      'The payer must be signed in on Amanat with a phone that exactly matches an active SNSX Bank or Nadi Pay partner account, and that partner app must have accepted the connection.',
+      'Any person may pay, including another merchant and a person without an Amanat account. The phone must exactly match the SNSX Bank / Nadi Pay account, and the approval must happen inside that Android app.',
     settlement_status: row.settlement_connection_id
       ? 'ACCEPTED_PARTNER_CONNECTION'
       : 'LEGACY_LINK_WITHOUT_PARTNER_CONNECTION',
     notice:
-      'Payments are routed only to the partner account accepted for this link. Local closed-loop sandbox; no real money or bank API.',
+      'Sandbox only: no real money or bank API. Netbanking approval happens only in the SNSX Bank app; Nadi notes and QR payments use signed note IDs with change returned as notes.',
   }
 }
 
@@ -1433,11 +1451,12 @@ export function closeLink(token: string, id: string) {
 export function getPayment(id: string) {
   const row = one<any>('SELECT * FROM gateway_payments WHERE id = ?', id)
   if (!row) throw new AppError('payment not found', 404, 'NOT_FOUND')
+  const payer = one<any>('SELECT name FROM gateway_users WHERE id = ?', row.payer_id)
   return {
     ...row,
     account_ref_masked: mask(row.account_ref),
     settlement_account_ref_masked: mask(row.settlement_account_ref),
-    payer_name: getUser(row.payer_id).name,
+    payer_name: row.payer_name || payer?.name || 'Guest payer',
     merchant_name: getUser(row.merchant_id).name,
   }
 }
@@ -1459,12 +1478,33 @@ export function payLink(token: string, input: any) {
   if (!linkRow) throw new AppError('payment link not found', 404, 'NOT_FOUND')
   if (linkRow.state !== 'OPEN') throw new AppError('payment link is closed', 409, 'LINK_CLOSED')
   if (linkRow.expires_at && Date.now() > linkRow.expires_at) throw new AppError('payment link expired', 409, 'LINK_EXPIRED')
-  if (linkRow.merchant_id === user.id) throw new AppError('merchant cannot pay their own link', 403, 'SELF_PAYMENT')
+  if (linkRow.merchant_id === user.id) {
+    throw new AppError(
+      'This is your own payment link. Ask the paying person to open it with their SNSX Bank / Nadi Pay phone.',
+      403,
+      'SELF_PAYMENT',
+    )
+  }
+  // A customer-bound link may only be paid by that customer (or the same
+  // registered phone). Other merchants and customers are not blocked by role.
+  if (linkRow.customer_id) {
+    const customer = one<any>('SELECT * FROM gateway_customers WHERE id = ?', linkRow.customer_id)
+    if (customer) {
+      const bound = customer.phone ? nadiPhone(customer.phone) === nadiPhone(user.phone) : customer.id === user.id
+      if (!bound) {
+        throw new AppError(
+          'This link is bound to a specific customer. Open the new link sent to that customer, or ask the merchant to issue an unbound link.',
+          403,
+          'CUSTOMER_MISMATCH',
+        )
+      }
+    }
+  }
 
   const connections = internalConnections(user.id)
   if (!connections.length) {
     throw new AppError(
-      'your Amanat phone has no accepted SNSX Bank / Nadi Pay connection — request one and approve it in the partner app first',
+      'Your Amanat phone has no accepted SNSX Bank / Nadi Pay connection. In this checkout choose SNSX Bank netbanking or Nadi notes instead, or request a connection and approve it inside the partner app.',
       403,
       'NO_IDENTITY',
     )
@@ -2240,8 +2280,11 @@ export function gatewayAdminUser(id: string) {
     id,
     id,
   ).map((row) => ({ ...row, meta: JSON.parse(row.meta_json) }))
+  const { token: _token, phone: rawPhone, ...safeUser } = user
   return {
-    user: { ...user, phone_masked: mask(user.phone) },
+    // Operator reads are scrubbed: a dashboard credential never appears in an
+    // admin response, and the phone is only ever shown masked.
+    user: { ...safeUser, phone_masked: mask(rawPhone) },
     wallet: walletFor(id),
     connections,
     connection_requests: requests,

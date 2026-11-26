@@ -199,3 +199,75 @@ export async function revokeNadiLinkRequest(remoteRequestId: string): Promise<vo
     method: 'POST',
   })
 }
+
+/* -------------------------------------------------------------------------- */
+/* Hosted checkout · payment intents                                           */
+/* -------------------------------------------------------------------------- */
+
+export type NadiCheckoutMode = 'SNSX_BANK' | 'NADI_PAY' | 'QR'
+
+export type NadiPaymentIntent = {
+  intentRef: string
+  state: string
+  paidAt?: number | null
+  receiptRef?: string | null
+  approvalRef?: string | null
+  changeNoteIds?: string[]
+  reason?: string | null
+  events?: Array<{ state: string; at: number; detail?: string | null }>
+}
+
+/** sPIN only unlocks the flow; the banking PIN is never sent to this surface. */
+export async function nadiVerifySpin(input: { phone: string; spin: string }) {
+  return nadiFetch<{ ok: boolean; verifiedAt?: number; error?: string }>(
+    '/api/amanat/integration/spin/verify',
+    { method: 'POST', body: JSON.stringify({ phone: input.phone, spin: input.spin }) },
+  )
+}
+
+export async function nadiCreatePaymentIntent(input: {
+  intentRef: string
+  phone: string
+  amountPaise: number
+  mode: NadiCheckoutMode
+  payerName?: string
+}): Promise<NadiPaymentIntent> {
+  return nadiFetch<NadiPaymentIntent>('/api/amanat/integration/payment-intents', {
+    method: 'POST',
+    body: JSON.stringify({
+      intentRef: input.intentRef,
+      phone: input.phone,
+      amountPaise: input.amountPaise,
+      mode: input.mode,
+      payerName: input.payerName || undefined,
+    }),
+  })
+}
+
+export async function nadiGetPaymentIntent(intentRef: string): Promise<NadiPaymentIntent> {
+  return nadiFetch<NadiPaymentIntent>(
+    `/api/amanat/integration/payment-intents/${encodeURIComponent(intentRef)}`,
+  )
+}
+
+export async function nadiPayWithNotes(input: {
+  intentRef: string
+  phone: string
+  amountPaise: number
+  noteIds: string[]
+  idempotencyKey: string
+}): Promise<NadiPaymentIntent & { paidPaise?: number; settledAt?: number }> {
+  return nadiFetch<NadiPaymentIntent & { paidPaise?: number; settledAt?: number }>(
+    '/api/amanat/integration/note-payments',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        intentRef: input.intentRef,
+        phone: input.phone,
+        amountPaise: input.amountPaise,
+        noteIds: input.noteIds,
+        idempotencyKey: input.idempotencyKey,
+      }),
+    },
+  )
+}

@@ -291,7 +291,7 @@ test('payment records both accepted connections, settles to the partner account 
   assert.equal(publicView.sandbox, true)
   assert.equal(publicView.real_money, false)
   assert.match(publicView.fee_policy, /0% Amanat platform fee on UPI/)
-  assert.match(publicView.payer_requirement, /exactly matches/)
+  assert.match(publicView.payer_requirement, /exactly match/)
 
   const result = payLink(customer.user.token, { slug: link.slug, idempotency_key: 'once' })
   assert.equal(result.payment.state, 'SETTLED')
@@ -641,7 +641,7 @@ test('products, customers, photos and links work together', () => {
   assert.ok(listProducts(merchant.user.token).some((row) => row.id === product.id))
 
   const customer = createCustomer(merchant.user.token, {
-    name: 'Aarav Sharma', phone: phone(), email: 'aarav@example.com', notes: 'Repeat buyer',
+    name: 'Aarav Sharma', phone: buyer.user.user.phone, email: 'aarav@example.com', notes: 'Repeat buyer',
   })
   assert.ok(listCustomers(merchant.user.token).some((row) => row.id === customer.id))
 
@@ -841,7 +841,8 @@ test('HTTP surface serves pages, strict partner flow, checkout and the rebuilt a
     assert.equal(dashboard.payout_destinations[0].connection_id, connectionId)
 
     const product = await post('/api/gateway/products', { name: 'HTTP product', amount_paise: 500 }, auth).then((response) => response.json())
-    const customerRecord = await post('/api/gateway/customers', { name: 'HTTP buyer', phone: phone() }, auth).then((response) => response.json())
+    const payerNumber = phone()
+    const customerRecord = await post('/api/gateway/customers', { name: 'HTTP buyer', phone: payerNumber }, auth).then((response) => response.json())
     assert.ok(customerRecord.id.startsWith('cus_'))
     const linkResponse = await post('/api/gateway/links', {
       amount_paise: 500,
@@ -861,7 +862,6 @@ test('HTTP surface serves pages, strict partner flow, checkout and the rebuilt a
     assert.equal((await fetch(base + '/api/gateway/me')).status, 401)
 
     // The payer needs their own accepted same-phone partner connection.
-    const payerNumber = phone()
     const payer = await post('/api/gateway/register', { phone: payerNumber, name: 'HTTP payer', role: 'customer' }).then((response) => response.json())
     const payerPartner = await post('/api/partner/register', {
       provider: 'NADI_PAY', phone: payerNumber, holder_name: 'HTTP payer partner', pin: '2468',

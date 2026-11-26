@@ -89,6 +89,8 @@ import {
 } from './gateway.ts'
 import { syncNadiForToken } from './nadi-sync.ts'
 import { isNadiIntegrationEnabled } from './nadi.ts'
+import { cancelCheckoutIntent, checkoutIntentsAdmin, createCheckoutIntent, refreshCheckoutIntent } from './checkout.ts'
+import { renderQrSvg } from './qr.ts'
 
 const PORT = Number(process.env.AMANAT_PORT || 8811)
 const HOST = process.env.AMANAT_HOST || '127.0.0.1'
@@ -260,6 +262,11 @@ export function createServer() {
         return text(res, 200, photo.data, photo.mime)
       }
       if (method === 'GET' && p === '/api/gateway/webhook-events') return json(res, 200, webhookEvents())
+      if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)\/qr\.svg$/))) {
+        const link = getLinkBySlug(params[0])
+        if (!link.qr_payload) throw new core.AppError('QR payload unavailable for this link', 409, 'QR_UNAVAILABLE')
+        return text(res, 200, renderQrSvg(params[0], String(link.qr_payload)), 'image/svg+xml')
+      }
       if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)$/))) {
         return json(res, 200, getLinkBySlug(params[0]))
       }
@@ -270,6 +277,24 @@ export function createServer() {
       if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)\/verify$/))) {
         return json(res, 200, verifyLink(params[0]))
       }
+      // Hosted checkout intents are public by design: a payer may be a merchant,
+      // a customer, or not registered at Amanat at all. The polling token is a
+      // capability returned only to the creator; it never grants dashboard
+      // access and no caller can accept a payment from this surface.
+      if (method === 'POST' && p === '/api/gateway/checkout/intents') {
+        return json(res, 201, await createCheckoutIntent(body))
+      }
+      if (method === 'GET' && (params = match(p, /^\/api\/gateway\/checkout\/intents\/([^/]+)$/))) {
+        const token = url.searchParams.get('token') || ''
+        return json(res, 200, await refreshCheckoutIntent(params[0], token))
+      }
+      if (
+        method === 'POST' &&
+        (params = match(p, /^\/api\/gateway\/checkout\/intents\/([^/]+)\/cancel$/))
+      ) {
+        return json(res, 200, cancelCheckoutIntent(params[0], String(body.token || '')))
+      }
+
       if (method === 'POST' && p === '/api/gateway/register') return json(res, 201, registerUser(body))
       if (method === 'POST' && p === '/api/gateway/login') return json(res, 200, loginUser(body))
 
@@ -369,8 +394,12 @@ export function createServer() {
           return json(res, 201, duplicateLink(token, params[0]))
         }
 
-        // Payments, refunds and exports
-        if (method === 'POST' && p === '/api/gateway/pay') return json(res, 200, payLink(token, body))
+        // Payments, refunds and exports. Refresh partner state first so a
+        // revoked acceptance can never be used for a legacy connection payment.
+        if (method === 'POST' && p === '/api/gateway/pay') {
+          await prepareNadi(token, true)
+          return json(res, 200, payLink(token, body))
+        }
         if (method === 'GET' && p === '/api/gateway/payments/export.csv') {
           return text(res, 200, exportPaymentsCsv(token), 'text/csv; charset=utf-8', 'amanat-payments.csv')
         }
@@ -535,6 +564,9 @@ export function createServer() {
         }
         if (method === 'GET' && (params = match(p, /^\/api\/admin\/gateway\/users\/([^/]+)$/))) {
           return json(res, 200, gatewayAdminUser(params[0]))
+        }
+        if (method === 'GET' && p === '/api/admin/gateway/checkout-intents') {
+          return json(res, 200, checkoutIntentsAdmin())
         }
         if (method === 'GET' && p === '/api/admin/gateway/balances') {
           return json(res, 200, gatewayAdminBalances())
