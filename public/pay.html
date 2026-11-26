@@ -301,6 +301,21 @@
           </div>
         </div>
 
+        <!-- Payer receipt details are always collected before any payment mode. -->
+        <div id="detailsPane" class="hidden">
+          <div class="pay-head"><h1>Your details</h1><span class="step">Step 1 of 2</span></div>
+          <p class="sub">Enter the details for your receipt. The phone must be the one registered in SNSX Bank or Nadi Pay; final approval always happens in that app.</p>
+          <label for="receiptName">Full name</label>
+          <input id="receiptName" autocomplete="name" placeholder="Aarav Sharma" maxlength="80" />
+          <label for="receiptEmail">Email address</label>
+          <input id="receiptEmail" type="email" autocomplete="email" placeholder="aarav@example.com" maxlength="160" />
+          <label for="receiptPhone">SNSX Bank / Nadi registered phone</label>
+          <input id="receiptPhone" inputmode="tel" autocomplete="tel" placeholder="+919900000001" maxlength="16" />
+          <div id="detailsError" class="alert hidden"></div>
+          <button class="btn primary" id="detailsContinue" type="button">Continue to payment options</button>
+          <p class="tiny muted center" style="margin-top:10px">Guest checkout is supported. These details are for the receipt and contact record only — they never approve a payment or create a dashboard session.</p>
+        </div>
+
         <!-- Amanat account sign-in, only needed for the balance sandbox option -->
         <div id="authPane" class="hidden">
           <div class="pay-head"><h1>Use your Amanat account</h1><span class="step">Optional</span></div>
@@ -364,11 +379,12 @@
           </div>
 
           <div class="section" id="payerFields">
-            <div class="section-title" id="payerFieldsTitle">Payer details</div>
-            <label for="payerPhone">SNSX Bank / Nadi phone</label>
-            <input id="payerPhone" inputmode="tel" autocomplete="tel" placeholder="+919900000001" />
-            <label for="payerName">Your name (optional)</label>
-            <input id="payerName" autocomplete="name" placeholder="Aarav Sharma" />
+            <div class="section-title">Payer details</div>
+            <div class="identity-line">
+              <span class="ic">◎</span>
+              <div><b id="modePayerName">—</b><span id="modePayerContact">—</span></div>
+              <button class="btn link" id="editDetails" type="button">Edit</button>
+            </div>
             <div id="spinFields">
               <label for="spinInput">Start-up sPIN</label>
               <input id="spinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Used only to open the flow" />
@@ -469,6 +485,7 @@
         <div id="successPane" class="hidden success">
           <div class="tick">✓</div>
           <h2 id="successTitle">Payment successful</h2>
+          <p class="paid" id="successThanks">Thank you for your payment.</p>
           <p class="paid" id="successPaid">Paid to merchant</p>
           <div class="big" id="successAmount">₹0.00</div>
           <div class="verify-ok" id="verifyState"><span class="spinner mint"></span> Checking receipt…</div>
@@ -477,6 +494,9 @@
             <div class="r-head"><span>▤</span><span>Sandbox receipt</span><span style="margin-left:auto" id="receiptState">PAID</span></div>
             <div class="r-body">
               <div class="r-line"><span>Receipt ID</span><b id="rId">—</b></div>
+              <div class="r-line"><span>Payer</span><b id="rPayer">—</b></div>
+              <div class="r-line"><span>Email</span><b id="rEmail">—</b></div>
+              <div class="r-line"><span>Phone</span><b id="rPhone">—</b></div>
               <div class="r-line"><span>Rail reference</span><b id="rRail">—</b></div>
               <div class="r-line"><span>Provider</span><b id="rProvider">—</b></div>
               <div class="r-line"><span>Platform fee</span><b id="rFee">₹0.00</b></div>
@@ -559,6 +579,7 @@ let polling = false
 let busy = false
 let nadiIntegration = false
 let activeIdempotencyKey = ''
+let payerDetails = { name: '', email: '', phone: '' }
 
 async function detectIntegration() {
   try {
@@ -570,7 +591,7 @@ async function detectIntegration() {
   document.body.classList.toggle('nadi-on', nadiIntegration)
 }
 
-const panes = ['loadingPane', 'fatalPane', 'authPane', 'identityPane', 'modePane', 'statusPane', 'successPane']
+const panes = ['loadingPane', 'fatalPane', 'detailsPane', 'authPane', 'identityPane', 'modePane', 'statusPane', 'successPane']
 function show(pane) {
   if (pane !== 'statusPane') stopPolling()
   for (const id of panes) $(id).classList.toggle('hidden', id !== pane)
@@ -617,6 +638,70 @@ function goToMyDashboard() {
   setCheckoutToken('')
   activeIntent = null
   location.assign('/gateway')
+}
+
+/* ------------------------------------------------------------------ */
+/* Payer receipt details — always collected before payment modes        */
+/* ------------------------------------------------------------------ */
+const DETAILS_KEY = () => 'amanat_checkout_details_' + slug
+function readPayerDetails() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(DETAILS_KEY()) || '{}')
+    return {
+      name: typeof raw?.name === 'string' ? raw.name : '',
+      email: typeof raw?.email === 'string' ? raw.email : '',
+      phone: typeof raw?.phone === 'string' ? raw.phone : '',
+    }
+  } catch { return { name: '', email: '', phone: '' } }
+}
+function savePayerDetails(details) {
+  payerDetails = {
+    name: String(details.name || '').trim().slice(0, 80),
+    email: String(details.email || '').trim().toLowerCase().slice(0, 160),
+    phone: String(details.phone || '').trim().slice(0, 16),
+  }
+  try { sessionStorage.setItem(DETAILS_KEY(), JSON.stringify(payerDetails)) } catch {}
+}
+function prefillPayerDetails() {
+  const saved = readPayerDetails()
+  const user = me?.user || {}
+  payerDetails = {
+    name: saved.name || String(user.name || user.business_name || ''),
+    email: saved.email || String(user.email || ''),
+    phone: saved.phone || String(user.phone || ''),
+  }
+  fillPayerDetailsForm()
+}
+function fillPayerDetailsForm() {
+  $('receiptName').value = payerDetails.name
+  $('receiptEmail').value = payerDetails.email
+  $('receiptPhone').value = payerDetails.phone
+  $('detailsError').classList.add('hidden')
+}
+function maskedPhone(value) {
+  const digits = String(value || '').replace(/\D/g, '')
+  return digits.length >= 10 ? '••••' + digits.slice(-4) : '—'
+}
+function submitPayerDetails() {
+  const name = $('receiptName').value.trim().replace(/\s+/g, ' ')
+  const email = $('receiptEmail').value.trim().toLowerCase()
+  const digits = $('receiptPhone').value.replace(/\D/g, '').slice(-10)
+  const box = $('detailsError')
+  const fail = (message, field) => {
+    box.classList.remove('hidden')
+    box.textContent = message
+    $(field).focus()
+  }
+  if (name.length < 2) return fail('Enter the payer name for the receipt.', 'receiptName')
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Enter a valid email address for the receipt.', 'receiptEmail')
+  if (digits.length !== 10) return fail('Enter the 10-digit phone registered with SNSX Bank / Nadi Pay.', 'receiptPhone')
+  savePayerDetails({ name, email, phone: '+91' + digits })
+  box.classList.add('hidden')
+  showModePane()
+}
+function showDetailsPane() {
+  fillPayerDetailsForm()
+  show('detailsPane')
 }
 
 function stopPolling() {
@@ -712,17 +797,18 @@ async function loadLink() {
 
   readOfferedModes()
   renderOfflineList()
+  prefillPayerDetails()
 
   if (checkoutToken) {
     try {
-      await refreshSession()
+      await refreshSession({ showDetails: true })
       return
     } catch {
       setCheckoutToken('')
       me = null
     }
   }
-  showModePane()
+  showDetailsPane()
 }
 
 function readOfferedModes() {
@@ -785,10 +871,15 @@ $('registerBtn').onclick = async () => {
   }
 }
 
-async function refreshSession() {
+async function refreshSession(options = {}) {
   me = await api('/api/gateway/me', {}, true)
   if (me.user?.id && link?.merchant_id && me.user.id === link.merchant_id) {
     fatal('This is your own payment link', 'The link owner cannot pay their own link. Other merchants can pay this link normally.', 'Use a different payer account, or go to your dashboard to create a link for the customer instead.')
+    return
+  }
+  prefillPayerDetails()
+  if (options.showDetails) {
+    showDetailsPane()
     return
   }
   selectedMode = 'AMANAT_BALANCE'
@@ -899,6 +990,8 @@ function showModePane() {
 }
 
 function renderIdentityLine() {
+  $('modePayerName').textContent = payerDetails.name || 'Payer'
+  $('modePayerContact').textContent = payerDetails.email + ' · ' + maskedPhone(payerDetails.phone)
   if (me) {
     $('payerIdentityLabel').textContent = 'Using Amanat account: ' + (me.user?.business_name || me.user?.name || 'your account')
     $('payerIdentityNote').textContent = 'Guest checkout is still available; the balance option uses sandbox credits.'
@@ -1108,9 +1201,14 @@ $('startBtn').onclick = async () => {
   }
   if (selectedMode === 'AMANAT_BALANCE') { await payWithBalance(); return }
 
-  const phone = $('payerPhone').value.trim()
-  if (!phone) { $('payerPhone').focus(); toast('Enter the phone registered with your bank or Nadi account'); return }
-  const payerName = $('payerName').value.trim()
+  if (!payerDetails.name || !payerDetails.email || !payerDetails.phone) {
+    showDetailsPane()
+    toast('Enter your name, email and registered phone first')
+    return
+  }
+  const phone = payerDetails.phone
+  const payerName = payerDetails.name
+  const payerEmail = payerDetails.email
 
   if (usesNotes(selectedMode) && noteEntries.length) {
     if (Number(link.amount_paise || 0) % 10_000 !== 0) {
@@ -1140,7 +1238,8 @@ $('startBtn').onclick = async () => {
     phone,
     /* Both spellings are sent so the public contract and the server's
        internal snake_case parser resolve to the same value. */
-    ...(payerName ? { payerName, payer_name: payerName } : {}),
+    payerName, payer_name: payerName,
+    payerEmail, payer_email: payerEmail,
     idempotencyKey,
     idempotency_key: idempotencyKey,
   }
@@ -1187,7 +1286,8 @@ async function createIntent(body) {
   } catch (error) {
     if (usesNotes(body.mode) && error.code === 'NETWORK_ERROR') {
       const record = {
-        id: uid(), slug, mode: body.mode, phone: body.phone, payerName: body.payerName || '',
+        id: uid(), slug, mode: body.mode, phone: body.phone,
+        payerName: body.payerName || '', payerEmail: body.payerEmail || '',
         noteIds: body.noteIds || [], amountPaise: link.amount_paise,
         merchantName: link?.merchant_business || link?.merchant_name || 'merchant',
         idempotencyKey: body.idempotencyKey, createdAt: Date.now(),
@@ -1241,6 +1341,10 @@ async function payWithBalance() {
       verificationPath: result.verification_path || '/api/gateway/payments/' + encodeURIComponent(result.receipt_id || payment.id || '') + '/verify',
       changeNoteIds: [],
       mode: 'AMANAT_BALANCE',
+      merchantName: link?.merchant_business || link?.merchant_name,
+      payerName: payment.payer_name || payerDetails.name,
+      payerEmail: payment.payer_email || payerDetails.email,
+      payerPhoneMasked: payment.payer_phone_masked || maskedPhone(payerDetails.phone),
       legacy: true,
     })
   } catch (error) {
@@ -1519,6 +1623,7 @@ async function syncOfflineRecord(id) {
       body: JSON.stringify({
         slug: row.slug, mode: row.mode, phone: row.phone,
         ...(row.payerName ? { payerName: row.payerName, payer_name: row.payerName } : {}),
+        ...(row.payerEmail ? { payerEmail: row.payerEmail, payer_email: row.payerEmail } : {}),
         noteIds: row.noteIds || [], note_ids: row.noteIds || [],
         idempotencyKey: row.idempotencyKey, idempotency_key: row.idempotencyKey,
       }),
@@ -1568,6 +1673,10 @@ function renderSuccessFromIntent() {
     verificationPath: pick(intent, 'verificationPath', 'verification_path', 'verificationUrl', 'verification_url'),
     changeNoteIds: intent.changeNoteIds || [],
     mode: intent.mode,
+    merchantName: intent.merchantName,
+    payerName: intent.payerName,
+    payerEmail: intent.payerEmail,
+    payerPhoneMasked: intent.payerPhoneMasked,
   })
 }
 
@@ -1576,10 +1685,14 @@ function renderSuccess(data) {
   show('successPane')
   const receiptRef = String(data.receiptRef || data.receipt_id || '—')
   $('successTitle').textContent = 'Payment successful'
+  $('successThanks').textContent = 'Thank you for your payment.'
   $('successPaid').textContent = 'Paid to ' + (data.merchantName || link?.merchant_business || link?.merchant_name || 'merchant')
   $('successAmount').textContent = inr(data.amountPaise ?? link?.amount_paise)
   $('receiptState').textContent = String(data.state || 'PAID')
   $('rId').textContent = receiptRef
+  $('rPayer').textContent = String(pick(data, 'payerName', 'payer_name') || activeIntent?.payerName || payerDetails.name || '—')
+  $('rEmail').textContent = String(pick(data, 'payerEmail', 'payer_email') || activeIntent?.payerEmail || payerDetails.email || '—')
+  $('rPhone').textContent = String(pick(data, 'payerPhone', 'payer_phone') || activeIntent?.payerPhoneMasked || maskedPhone(payerDetails.phone))
   $('rRail').textContent = data.railRef ? String(data.railRef) : 'See receipt'
   $('rProvider').textContent = String(data.provider || modeLabel(data.mode || 'SNSX_BANK'))
   $('rFee').textContent = inr(data.feePaise || 0)
@@ -1624,6 +1737,13 @@ function renderSuccess(data) {
 /* ------------------------------------------------------------------ */
 /* Boot                                                                */
 /* ------------------------------------------------------------------ */
+$('detailsContinue').onclick = submitPayerDetails
+for (const id of ['receiptName', 'receiptEmail', 'receiptPhone']) {
+  $(id).addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); submitPayerDetails() }
+  })
+}
+$('editDetails').onclick = () => showDetailsPane()
 $('topDashboard').onclick = goToMyDashboard
 $('fatalDashboard').onclick = goToMyDashboard
 $('fatalRetry').onclick = () => { if (link) { show('loadingPane'); loadLink() } }

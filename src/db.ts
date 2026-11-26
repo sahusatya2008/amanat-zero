@@ -329,6 +329,33 @@ db.exec(`
     created_at INTEGER NOT NULL
   );
 
+  /* Guest checkout keeps a payer-side receipt record even without an Amanat
+     dashboard account. The merchant side remains gateway_payments/settlements. */
+  CREATE TABLE IF NOT EXISTS gateway_payer_transactions (
+    id TEXT PRIMARY KEY,
+    payer_id TEXT NOT NULL,
+    payer_phone TEXT NOT NULL,
+    payer_name TEXT,
+    payer_email TEXT,
+    payment_id TEXT NOT NULL,
+    intent_ref TEXT,
+    link_id TEXT,
+    slug TEXT,
+    merchant_id TEXT NOT NULL,
+    amount_paise INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    payment_mode TEXT,
+    state TEXT NOT NULL,
+    receipt_ref TEXT,
+    rail_ref TEXT,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_payer_txn_phone
+    ON gateway_payer_transactions(payer_phone, created_at);
+  CREATE INDEX IF NOT EXISTS idx_payer_txn_payment
+    ON gateway_payer_transactions(payment_id);
+
   CREATE TABLE IF NOT EXISTS gateway_events (
     id TEXT PRIMARY KEY,
     event_type TEXT NOT NULL,
@@ -437,6 +464,7 @@ db.exec(`
     payer_user_id TEXT,
     payer_phone TEXT NOT NULL,
     payer_name TEXT NOT NULL,
+    payer_email TEXT,
     amount_paise INTEGER NOT NULL,
     mode TEXT NOT NULL,
     state TEXT NOT NULL,
@@ -519,6 +547,9 @@ ensureColumn('gateway_payments', 'payment_mode', "TEXT NOT NULL DEFAULT 'ACCOUNT
 ensureColumn('gateway_payments', 'intent_ref', 'TEXT')
 ensureColumn('gateway_payments', 'change_note_ids_json', 'TEXT')
 ensureColumn('gateway_payments', 'receipt_ref', 'TEXT')
+ensureColumn('gateway_payments', 'payer_email', 'TEXT')
+ensureColumn('gateway_payments', 'payer_phone', 'TEXT')
+ensureColumn('gateway_checkout_intents', 'payer_email', 'TEXT')
 
 /**
  * A registered phone can own several real SNSX Bank accounts (Nadi allows up

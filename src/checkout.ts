@@ -56,6 +56,20 @@ function validPhone(value: unknown): string {
   return digits
 }
 
+function validPayerName(value: unknown): string {
+  const name = String(value ?? '').trim().replace(/\s+/g, ' ').slice(0, 80)
+  if (name.length < 2) throw new AppError('enter the payer name for the receipt', 400, 'PAYER_NAME_REQUIRED')
+  return name
+}
+
+function validPayerEmail(value: unknown): string {
+  const email = String(value ?? '').trim().toLowerCase().slice(0, 160)
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    throw new AppError('enter a valid email address for the receipt', 400, 'PAYER_EMAIL_INVALID')
+  }
+  return email
+}
+
 function validMode(value: unknown): NadiCheckoutMode {
   if (!CHECKOUT_MODES.includes(value as NadiCheckoutMode)) {
     throw new AppError('mode must be SNSX_BANK, NADI_PAY or QR')
@@ -148,10 +162,17 @@ function assertPayerAllowed(link: any, digits: string, registeredUser: any | nul
 function checkoutView(row: any) {
   const merchant = one<any>('SELECT name, business_name FROM gateway_users WHERE id = ?', row.merchant_id)
   const link = one<any>('SELECT * FROM payment_links WHERE id = ?', row.link_id)
+  const payerTxn = row.payment_id
+    ? one<any>('SELECT id FROM gateway_payer_transactions WHERE payment_id = ?', row.payment_id)
+    : null
   return {
     intentId: row.id,
     intentRef: row.intent_ref,
     state: row.state,
+    payerName: row.payer_name || null,
+    payerEmail: row.payer_email || null,
+    payerPhoneMasked: row.payer_phone ? `••••${String(row.payer_phone).slice(-4)}` : null,
+    payerTransactionId: payerTxn?.id || null,
     pollingToken: row.polling_token,
     mode: row.mode,
     amountPaise: Number(row.amount_paise),
@@ -186,8 +207,11 @@ function settleIntent(row: any, remote: any) {
   }
   const link = one<any>('SELECT * FROM payment_links WHERE id = ?', row.link_id)
   if (!link) throw new AppError('payment link not found', 404, 'NOT_FOUND')
+  const merchant = one<any>('SELECT name, business_name FROM gateway_users WHERE id = ?', link.merchant_id)
   const provider = row.mode === 'SNSX_BANK' ? 'SNSX_BANK' : 'NADI_PAY'
+  const merchantName = merchant?.business_name || merchant?.name || 'Amanat merchant'
   const paymentId = 'pay_' + randomUUID()
+  const payerTxnId = 'ptx_' + randomUUID()
   const railRef = remote?.railRef || `CHECKOUT-${randomUUID()}`
   const receiptRef = String(remote?.receiptRef || row.receipt_ref || railRef)
   const changeJson = Array.isArray(remote?.changeNoteIds) && remote.changeNoteIds.length
@@ -210,16 +234,18 @@ function settleIntent(row: any, remote: any) {
   }
   return transaction(() => {
     run(
-      `INSERT INTO gateway_payments(id, link_id, slug, payer_id, payer_name, merchant_id, amount_paise,
+      `INSERT INTO gateway_payments(id, link_id, slug, payer_id, payer_name, payer_email, payer_phone, merchant_id, amount_paise,
         platform_fee_paise, provider, account_ref, state, rail_ref, signature, idempotency_key, customer_id,
         payer_connection_id, merchant_connection_id, settlement_account_ref, created_at, settled_at,
         payment_mode, intent_ref, change_note_ids_json, receipt_ref)
-       VALUES(?,?,?,?,?,?,?,0,?,?,'SETTLED',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES(?,?,?,?,?,?,?,?,?,0,?,?,'SETTLED',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       paymentId,
       link.id,
       link.slug,
       fields.payer_id,
       row.payer_name,
+      row.payer_email || null,
+      row.payer_phone,
       link.merchant_id,
       Number(row.amount_paise),
       provider,
@@ -254,6 +280,28 @@ function settleIntent(row: any, remote: any) {
       createdAt,
     )
     run(
+      `INSERT INTO gateway_payer_transactions(id, payer_id, payer_phone, payer_name, payer_email, payment_id,
+        intent_ref, link_id, slug, merchant_id, amount_paise, provider, payment_mode, state,
+        receipt_ref, rail_ref, created_at)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'SETTLED',?,?,?)`,
+      payerTxnId,
+      fields.payer_id,
+      row.payer_phone,
+      row.payer_name,
+      row.payer_email || null,
+      paymentId,
+      row.intent_ref,
+      link.id,
+      link.slug,
+      link.merchant_id,
+      Number(row.amount_paise),
+      provider,
+      row.mode,
+      receiptRef,
+      railRef,
+      createdAt,
+    )
+    run(
       `UPDATE gateway_checkout_intents
        SET state = 'SETTLED', remote_state = ?, receipt_ref = ?, change_note_ids_json = COALESCE(?, change_note_ids_json),
            payment_id = ?, settled_at = ?, updated_at = ?
@@ -271,8 +319,12 @@ function settleIntent(row: any, remote: any) {
     }
     queueEvent('PAYMENT_SETTLED', 'SNSX_FIN_SYSTEM', {
       payment_id: paymentId,
+      payer_transaction_id: payerTxnId,
       intent_ref: row.intent_ref,
       link_id: link.id,
+      merchant_name: merchantName,
+      payer_name: row.payer_name,
+      payer_email: row.payer_email || null,
       amount_paise: Number(row.amount_paise),
       mode: row.mode,
       rail_ref: railRef,
@@ -283,17 +335,37 @@ function settleIntent(row: any, remote: any) {
     queueEvent(
       'PAYMENT_DEBITED',
       provider === 'SNSX_BANK' ? 'SNSX_BANK_APP' : 'NADI_PAY_APP',
-      { intent_ref: row.intent_ref, payment_id: paymentId, amount_paise: Number(row.amount_paise), rail_ref: railRef },
+      {
+        intent_ref: row.intent_ref,
+        payment_id: paymentId,
+        payer_transaction_id: payerTxnId,
+        merchant_name: merchantName,
+        amount_paise: Number(row.amount_paise),
+        rail_ref: railRef,
+        receipt_ref: receiptRef,
+      },
     )
+    queueEvent('PAYER_TRANSACTION_RECORDED', 'SNSX_FIN_SYSTEM', {
+      payer_transaction_id: payerTxnId,
+      payment_id: paymentId,
+      payer_phone_masked: `••••${String(row.payer_phone).slice(-4)}`,
+      merchant_name: merchantName,
+      amount_paise: Number(row.amount_paise),
+      receipt_ref: receiptRef,
+    })
     queueEvent('COLLECTION_RECEIVED', 'SNSX_FIN_SYSTEM', {
       payment_id: paymentId,
       merchant_id: link.merchant_id,
+      merchant_name: merchantName,
       amount_paise: Number(row.amount_paise),
       mode: row.mode,
+      settlement_id: settlementId,
     })
     appendAudit(row.payer_user_id || row.payer_phone, 'gateway_checkout_settled', paymentId, {
       intent_ref: row.intent_ref,
       link_id: link.id,
+      payer_transaction_id: payerTxnId,
+      merchant_name: merchantName,
       amount_paise: Number(row.amount_paise),
       mode: row.mode,
       notes_used: notesUsed,
@@ -325,7 +397,6 @@ export async function createCheckoutIntent(input: any) {
   if (!slug) throw new AppError('slug is required')
   const digits = validPhone(input?.phone)
   const mode = validMode(input?.mode)
-  const payerName = String(input?.payer_name || '').trim().slice(0, 80) || 'Guest payer'
   const rawKey = String(input?.idempotency_key || '').trim()
   if (!rawKey || rawKey.length < 8 || rawKey.length > 128) {
     throw new AppError('a valid idempotency_key (8–128 characters) is required')
@@ -334,7 +405,12 @@ export async function createCheckoutIntent(input: any) {
   const existing = one<any>('SELECT * FROM gateway_checkout_intents WHERE idempotency_key = ?', idempotencyKey)
   if (existing) return refreshCheckoutIntent(existing.id, existing.polling_token)
 
+  // Replays resume above; a new intent always needs receipt details.
+  const payerName = validPayerName(input?.payer_name ?? input?.payerName)
+  const payerEmail = validPayerEmail(input?.payer_email ?? input?.payerEmail)
   const link = loadOpenLink(slug)
+  const merchant = one<any>('SELECT name, business_name FROM gateway_users WHERE id = ?', link.merchant_id)
+  const merchantName = merchant?.business_name || merchant?.name || 'Amanat merchant'
   const registeredUser = userForPhone(digits)
   assertPayerAllowed(link, digits, registeredUser)
   const amountPaise = Number(link.amount_paise)
@@ -355,13 +431,13 @@ export async function createCheckoutIntent(input: any) {
   const pollingToken = randomBytes(24).toString('hex')
   const createdAt = Date.now()
   const expiresAt = link.expires_at ? Number(link.expires_at) : createdAt + 24 * 3_600_000
-  const meta = { payer_role: registeredUser?.role || 'guest', link_slug: slug }
+  const meta = { payer_role: registeredUser?.role || 'guest', link_slug: slug, merchant_name: merchantName }
   transaction(() => {
     run(
       `INSERT INTO gateway_checkout_intents(id, intent_ref, slug, link_id, merchant_id, payer_user_id, payer_phone,
-        payer_name, amount_paise, mode, state, polling_token, idempotency_key, note_ids_json, meta_json,
+        payer_name, payer_email, amount_paise, mode, state, polling_token, idempotency_key, note_ids_json, meta_json,
         created_at, updated_at, expires_at)
-       VALUES(?,?,?,?,?,?,?,?,?,?,'PENDING_APPROVAL',?,?,?,?,?,?,?)`,
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,'PENDING_APPROVAL',?,?,?,?,?,?,?)`,
       id,
       intentRef,
       slug,
@@ -370,6 +446,7 @@ export async function createCheckoutIntent(input: any) {
       registeredUser?.id || null,
       digits,
       payerName,
+      payerEmail,
       amountPaise,
       mode,
       pollingToken,
@@ -383,6 +460,7 @@ export async function createCheckoutIntent(input: any) {
     appendAudit(registeredUser?.id || digits, 'gateway_checkout_created', id, {
       intent_ref: intentRef,
       slug,
+      merchant_name: merchantName,
       amount_paise: amountPaise,
       mode,
       guest: !registeredUser,
@@ -403,6 +481,10 @@ export async function createCheckoutIntent(input: any) {
         amountPaise,
         noteIds: notes,
         idempotencyKey: row.idempotency_key,
+        mode,
+        payerName,
+        payerEmail,
+        merchantName,
       })
       run(
         `UPDATE gateway_checkout_intents
@@ -427,7 +509,15 @@ export async function createCheckoutIntent(input: any) {
         const verified = await nadiVerifySpin({ phone: digits, spin })
         if (!verified?.ok) throw new AppError('the sPIN was not accepted', 403, 'SPIN_INVALID')
       }
-      const remote = await nadiCreatePaymentIntent({ intentRef, phone: digits, amountPaise, mode, payerName })
+      const remote = await nadiCreatePaymentIntent({
+        intentRef,
+        phone: digits,
+        amountPaise,
+        mode,
+        payerName,
+        payerEmail,
+        merchantName,
+      })
       run(
         `UPDATE gateway_checkout_intents
          SET remote_state = ?, approval_ref = ?, receipt_ref = ?, last_error = NULL, updated_at = ? WHERE id = ?`,

@@ -843,11 +843,12 @@ export function partnerMe(token: string) {
   const collections = many<any>(
     `SELECT s.id AS settlement_id, s.payment_id, s.amount_paise, s.state AS settlement_state, s.created_at,
       p.state AS payment_state, p.rail_ref, p.provider AS payment_provider, p.merchant_id,
-      l.product_name, l.slug, u.id AS payer_id, u.name AS payer_name
+      p.payer_name AS receipt_payer_name, p.payer_email, p.payer_phone, p.payment_mode, p.receipt_ref,
+      l.product_name, l.slug, u.id AS payer_id, u.name AS user_payer_name
      FROM gateway_settlements s
      JOIN gateway_payments p ON p.id = s.payment_id
      JOIN payment_links l ON l.id = p.link_id
-     JOIN gateway_users u ON u.id = p.payer_id
+     LEFT JOIN gateway_users u ON u.id = p.payer_id
      WHERE s.external_id = ? ORDER BY s.created_at DESC LIMIT 200`,
     account.id,
   )
@@ -873,7 +874,9 @@ export function partnerMe(token: string) {
       kind: 'COLLECTION',
       direction: 'CREDIT',
       title: row.product_name,
-      counterparty: row.payer_name,
+      counterparty: row.receipt_payer_name || row.user_payer_name || 'Guest payer',
+      payer_email: row.payer_email || null,
+      payer_phone_masked: row.payer_phone ? mask(row.payer_phone) : null,
       merchant_id: row.merchant_id,
       amount_paise: row.amount_paise,
       state: row.payment_state,
@@ -921,7 +924,11 @@ export function partnerMe(token: string) {
       id: row.settlement_id,
       payment_id: row.payment_id,
       product_name: row.product_name,
-      payer_name: row.payer_name,
+      payer_name: row.receipt_payer_name || row.user_payer_name || 'Guest payer',
+      payer_email: row.payer_email || null,
+      payer_phone_masked: row.payer_phone ? mask(row.payer_phone) : null,
+      payment_mode: row.payment_mode || null,
+      receipt_ref: row.receipt_ref || null,
       amount_paise: row.amount_paise,
       payment_state: row.payment_state,
       settlement_state: row.settlement_state,
@@ -1451,12 +1458,16 @@ export function closeLink(token: string, id: string) {
 export function getPayment(id: string) {
   const row = one<any>('SELECT * FROM gateway_payments WHERE id = ?', id)
   if (!row) throw new AppError('payment not found', 404, 'NOT_FOUND')
-  const payer = one<any>('SELECT name FROM gateway_users WHERE id = ?', row.payer_id)
+  const payer = one<any>('SELECT name, email FROM gateway_users WHERE id = ?', row.payer_id)
+  const payerTxn = one<any>('SELECT id FROM gateway_payer_transactions WHERE payment_id = ?', id)
   return {
     ...row,
     account_ref_masked: mask(row.account_ref),
     settlement_account_ref_masked: mask(row.settlement_account_ref),
     payer_name: row.payer_name || payer?.name || 'Guest payer',
+    payer_email: row.payer_email || payer?.email || null,
+    payer_phone_masked: row.payer_phone ? mask(row.payer_phone) : null,
+    payer_transaction_id: payerTxn?.id || null,
     merchant_name: getUser(row.merchant_id).name,
   }
 }
@@ -1559,8 +1570,12 @@ export function payLink(token: string, input: any) {
   }
 
   const paymentId = 'pay_' + randomUUID()
+  const payerTxnId = 'ptx_' + randomUUID()
   const railRef = 'SANDBOX-GW-' + randomUUID()
   const createdAt = Date.now()
+  const payerName = String(input?.payer_name ?? input?.payerName ?? '').trim().slice(0, 80) || user.name
+  const payerEmail = String(input?.payer_email ?? input?.payerEmail ?? '').trim().toLowerCase().slice(0, 160) || user.email || null
+  const payerPhone = String(input?.payer_phone ?? input?.payerPhone ?? '').trim() || nadiPhone(user.phone)
   const fields = {
     id: paymentId,
     link_id: linkRow.id,
@@ -1585,15 +1600,18 @@ export function payLink(token: string, input: any) {
       paymentId,
     )
     run(
-      `INSERT INTO gateway_payments(id, link_id, slug, payer_id, merchant_id, amount_paise, platform_fee_paise,
-        provider, account_ref, state, rail_ref, signature, idempotency_key, customer_id,
+      `INSERT INTO gateway_payments(id, link_id, slug, payer_id, payer_name, payer_email, payer_phone, merchant_id,
+        amount_paise, platform_fee_paise, provider, account_ref, state, rail_ref, signature, idempotency_key, customer_id,
         payer_connection_id, payer_external_id, merchant_connection_id, merchant_external_id,
         settlement_account_ref, created_at, settled_at)
-       VALUES(?,?,?,?,?,?,0,?,?,'SETTLED',?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES(?,?,?,?,?,?,?,?,?,0,?,?,'SETTLED',?,?,?,?,?,?,?,?,?,?,?)`,
       paymentId,
       linkRow.id,
       linkRow.slug,
       user.id,
+      payerName,
+      payerEmail,
+      payerPhone,
       linkRow.merchant_id,
       linkRow.amount_paise,
       payerConnection.provider,
@@ -1623,6 +1641,27 @@ export function payLink(token: string, input: any) {
       merchantSettlement.account_ref,
       merchantSettlement.id,
       merchantSettlement.external_id,
+      createdAt,
+    )
+    run(
+      `INSERT INTO gateway_payer_transactions(id, payer_id, payer_phone, payer_name, payer_email, payment_id,
+        intent_ref, link_id, slug, merchant_id, amount_paise, provider, payment_mode, state,
+        receipt_ref, rail_ref, created_at)
+       VALUES(?,?,?,?,?,?,NULL,?,?,?,?,?,?,'SETTLED',?,?,?)`,
+      payerTxnId,
+      user.id,
+      payerPhone,
+      payerName,
+      payerEmail,
+      paymentId,
+      linkRow.id,
+      linkRow.slug,
+      linkRow.merchant_id,
+      linkRow.amount_paise,
+      payerConnection.provider,
+      'AMANAT_BALANCE',
+      railRef,
+      railRef,
       createdAt,
     )
     if (conditions.some((c) => c.type === 'single_use')) {
@@ -1683,8 +1722,9 @@ export function verifyPayment(id: string) {
 
 export function listPayments(token: string, filters: any = {}) {
   const user = getUserByToken(token)
-  const where: string[] = ['(p.payer_id = ? OR p.merchant_id = ?)']
-  const params: any[] = [user.id, user.id]
+  const userPhone = nadiPhone(user.phone)
+  const where: string[] = ['(p.payer_id = ? OR p.merchant_id = ? OR pt.payer_phone = ? OR pu.phone = ? OR pu.phone = ?)']
+  const params: any[] = [user.id, user.id, userPhone, user.phone, `+91${userPhone}`]
   if (filters.state) {
     where.push('p.state = ?')
     params.push(String(filters.state))
@@ -1702,8 +1742,11 @@ export function listPayments(token: string, filters: any = {}) {
   params.push(limit)
   return many<any>(
     `SELECT p.id, p.link_id, p.slug, p.amount_paise, p.platform_fee_paise, p.provider, p.state, p.rail_ref,
-      p.created_at, p.payer_id, p.merchant_id, p.customer_id, l.product_name
+      p.created_at, p.payer_id, p.merchant_id, p.customer_id, p.payer_name, p.payer_email, p.payer_phone,
+      p.payment_mode, p.receipt_ref, pt.id AS payer_transaction_id, l.product_name
      FROM gateway_payments p JOIN payment_links l ON l.id = p.link_id
+     LEFT JOIN gateway_users pu ON pu.id = p.payer_id
+     LEFT JOIN gateway_payer_transactions pt ON pt.payment_id = p.id
      WHERE ${where.join(' AND ')} ORDER BY p.created_at DESC LIMIT ?`,
     ...params,
   )
@@ -1711,11 +1754,15 @@ export function listPayments(token: string, filters: any = {}) {
 
 export function exportPaymentsCsv(token: string) {
   const rows = listPayments(token, { limit: 200 })
-  const header = 'payment_id,product,amount_paise,platform_fee_paise,provider,state,rail_ref,created_at'
+  const header = 'payment_id,product,payer_name,payer_email,payer_phone_masked,payer_transaction_id,amount_paise,platform_fee_paise,provider,state,rail_ref,created_at'
   const body = rows.map((p) =>
     [
       p.id,
       `"${String(p.product_name).replace(/"/g, '""')}"`,
+      `"${String(p.payer_name || 'Guest payer').replace(/"/g, '""')}"`,
+      `"${String(p.payer_email || '').replace(/"/g, '""')}"`,
+      p.payer_phone ? `"${mask(p.payer_phone)}"` : '""',
+      p.payer_transaction_id || '',
       p.amount_paise,
       p.platform_fee_paise,
       p.provider,
@@ -2165,6 +2212,7 @@ export type AdminTable =
   | 'customers'
   | 'links'
   | 'payments'
+  | 'payer-transactions'
   | 'settlements'
   | 'payouts'
   | 'api-keys'
@@ -2195,6 +2243,8 @@ export function gatewayAdmin(table: AdminTable) {
       ORDER BY created_at DESC LIMIT 200`,
     payments: `SELECT p.*, l.product_name FROM gateway_payments p JOIN payment_links l ON l.id = p.link_id
       ORDER BY p.created_at DESC LIMIT 300`,
+    'payer-transactions': `SELECT pt.*, u.name AS registered_payer_name FROM gateway_payer_transactions pt
+      LEFT JOIN gateway_users u ON u.id = pt.payer_id ORDER BY pt.created_at DESC LIMIT 300`,
     settlements: 'SELECT * FROM gateway_settlements ORDER BY created_at DESC LIMIT 300',
     payouts: 'SELECT * FROM gateway_payouts ORDER BY created_at DESC LIMIT 300',
     'api-keys': 'SELECT id, user_id, label, key_id, state, created_at, last_used_at FROM gateway_api_keys ORDER BY created_at DESC LIMIT 200',
@@ -2204,6 +2254,8 @@ export function gatewayAdmin(table: AdminTable) {
   return many<any>(queries[table]).map((row) => {
     const copy: any = { ...row }
     if (typeof copy.phone === 'string') copy.phone = mask(copy.phone)
+    if (typeof copy.payer_phone === 'string') copy.payer_phone_masked = mask(copy.payer_phone)
+    if (copy.payer_phone) delete copy.payer_phone
     if (typeof copy.account_ref === 'string') copy.account_ref_masked = mask(copy.account_ref)
     if (copy.account_ref) delete copy.account_ref
     if (copy.token) delete copy.token

@@ -231,6 +231,8 @@ export async function nadiCreatePaymentIntent(input: {
   amountPaise: number
   mode: NadiCheckoutMode
   payerName?: string
+  payerEmail?: string
+  merchantName?: string
 }): Promise<NadiPaymentIntent> {
   return nadiFetch<NadiPaymentIntent>('/api/amanat/integration/payment-intents', {
     method: 'POST',
@@ -240,6 +242,8 @@ export async function nadiCreatePaymentIntent(input: {
       amountPaise: input.amountPaise,
       mode: input.mode,
       payerName: input.payerName || undefined,
+      payerEmail: input.payerEmail || undefined,
+      merchantName: input.merchantName || undefined,
     }),
   })
 }
@@ -256,6 +260,10 @@ export async function nadiPayWithNotes(input: {
   amountPaise: number
   noteIds: string[]
   idempotencyKey: string
+  mode?: NadiCheckoutMode
+  payerName?: string
+  payerEmail?: string
+  merchantName?: string
 }): Promise<NadiPaymentIntent & { paidPaise?: number; settledAt?: number }> {
   return nadiFetch<NadiPaymentIntent & { paidPaise?: number; settledAt?: number }>(
     '/api/amanat/integration/note-payments',
@@ -267,6 +275,10 @@ export async function nadiPayWithNotes(input: {
         amountPaise: input.amountPaise,
         noteIds: input.noteIds,
         idempotencyKey: input.idempotencyKey,
+        mode: input.mode || undefined,
+        payerName: input.payerName || undefined,
+        payerEmail: input.payerEmail || undefined,
+        merchantName: input.merchantName || undefined,
       }),
     },
   )

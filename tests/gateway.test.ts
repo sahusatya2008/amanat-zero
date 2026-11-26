@@ -724,9 +724,11 @@ test('dashboard filters, duplication and CSV export', () => {
   assert.ok(filtered.some((row) => row.id === paid.payment.id))
 
   const csv = exportPaymentsCsv(merchant.user.token)
-  assert.match(csv, /^payment_id,product,amount_paise/)
+  assert.match(csv, /^payment_id,product,payer_name,payer_email,payer_phone_masked,payer_transaction_id,amount_paise/)
   assert.ok(csv.includes(paid.payment.id))
   assert.ok(csv.includes('CSV item'))
+  assert.ok(csv.includes(buyer.user.user.business_name))
+  assert.match(csv, /\*{4}/)
 
   const duplicate = duplicateLink(merchant.user.token, link.id)
   assert.notEqual(duplicate.id, link.id)
