@@ -192,13 +192,23 @@ amount, reference and state. PINs are stored as scrypt hashes; only one active
 | `GET` | `/api/gateway/customers` | Merchant customers |
 | `GET` | `/api/gateway/customers/:id` | Customer detail with payments and total paid |
 | `POST` | `/api/gateway/links` | Merchant link: `{amount_paise?, product_name?, description?, photo?, product_id?, customer_id?, settlement_provider, conditions?, valid_hours?}`. Requires an accepted settlement connection for that provider. |
-| `GET` | `/api/gateway/links` | Merchant's links; customers see open links |
-| `GET` | `/api/gateway/links/:slug` | Public hosted-link view (no token), including settlement status and fee policy |
+| `GET` | `/api/gateway/links` | Merchant's own links; customers see only links bound to them or already paid by them. No all-links registry is exposed. |
+| `GET` | `/api/gateway/links/:slug` | Public hosted-link view (no token), including `payment_modes` and signed `qr_payload` |
+| `GET` | `/api/gateway/links/:slug/qr.svg` | Locally rendered QR SVG for the signed checkout payload (no token, cached) |
 | `GET` | `/api/gateway/links/:slug/photo` | Link product photo bytes (no token) |
 | `GET` | `/api/gateway/links/:id/verify` | Public verification of the platform link signature (no token) |
 | `POST` | `/api/gateway/links/:id/close` | Merchant closes their own link |
 | `POST` | `/api/gateway/links/:id/duplicate` | Duplicate a link with a fresh slug |
-| `POST` | `/api/gateway/pay` | `{slug, connection_id?, idempotency_key?}` — pay only from the payer's accepted connection |
+| `POST` | `/api/gateway/pay` | `{slug, connection_id?, idempotency_key?}` — legacy sandbox-wallet pay from the payer's accepted connection. Any non-owner role may pay; the link owner and a customer-bound link's outsider are blocked. |
+
+### Hosted checkout intents (public, no dashboard token)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/gateway/checkout/intents` | `{slug, mode: SNSX_BANK\|NADI_PAY\|QR, phone, payer_name?, spin?, note_ids?, idempotency_key}`. Creates a guest-capable intent; sPIN only starts the bank flow, and the banking PIN is entered only in the SNSX Bank app. Notes modes validate note IDs in Nadi and return change note IDs. |
+| `GET` | `/api/gateway/checkout/intents/:id?token=<pollingToken>` | Reads state only (`PENDING_APPROVAL`, `SETTLED`, `FAILED`, `CANCELLED`); refreshes the app decision. The polling token is not a dashboard credential. |
+| `POST` | `/api/gateway/checkout/intents/:id/cancel` | `{token}` cancels a pending intent. No web endpoint can approve or accept. |
+| `GET` | `/api/admin/gateway/checkout-intents` | Operator-only, read-only intent tracking with masked phone and no polling tokens. |
 | `GET` | `/api/gateway/payments` | Payer and merchant history; filters `state`, `provider`, `q`, `limit` |
 | `GET` | `/api/gateway/payments/export.csv` | Merchant CSV export |
 | `GET` | `/api/gateway/payments/:id/verify` | Public receipt verification (no token) |

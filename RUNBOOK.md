@@ -45,7 +45,7 @@ The server loads the HTML pages at startup. Restart `npm start` after editing
 npm test
 ```
 
-**35/35 tests pass.** Coverage includes canonical JSON + Ed25519 domain
+**43/43 tests pass.** Coverage includes canonical JSON + Ed25519 domain
 separation, the full mandate → child mandate → attestation → escrow → receipt →
 revocation journey, condition failure, caps/idempotency/fee policy, selective
 disclosure, browser-generated signatures, UPI Autopay eMandates, signed partner
