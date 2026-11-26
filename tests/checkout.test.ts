@@ -55,7 +55,13 @@ async function withFakeNadi<T>(fn: (state: Map<string, string>) => Promise<T>): 
     const poll = /^\/api\/amanat\/integration\/payment-intents\/(.+)$/.exec(req.url || '')
     if (poll && req.method === 'GET') {
       calls.push('poll')
-      return send(200, { intentRef: decodeURIComponent(poll[1]!), state: state.get(decodeURIComponent(poll[1]!)) || 'PENDING_APPROVAL' })
+      const ref = decodeURIComponent(poll[1]!)
+      const remoteState = state.get(ref) || 'PENDING_APPROVAL'
+      return send(200, {
+        intentRef: ref,
+        state: remoteState,
+        ...(remoteState === 'PAID' ? { changeNoteIds: ['NADI100CHANGE'], receiptRef: 'rcpt_notes_test' } : {}),
+      })
     }
     if (req.url === '/api/amanat/integration/note-payments') {
       calls.push('notes')
@@ -128,6 +134,33 @@ test('a guest without an Amanat account can pay through app approval only', asyn
     })
     assert.equal(replay.intentId, intent.intentId)
     assert.equal(replay.state, 'SETTLED')
+  })
+})
+
+test('QR intent is bound to a live payload and can be settled by app notes', async () => {
+  const merchant = linked('merchant', 'NADI_PAY')
+  const link = createPaymentLink(merchant.user.token, {
+    amount_paise: 40_000, product_name: 'Live QR item', settlement_provider: 'NADI_PAY',
+  })
+  await withFakeNadi(async (state) => {
+    const intent = await createCheckoutIntent({
+      slug: link.slug,
+      mode: 'QR',
+      phone: phone(),
+      idempotency_key: 'qr-live-1',
+    })
+    assert.equal(intent.state, 'PENDING_APPROVAL')
+    assert.match(intent.qrPayload || '', /^AMANATPAY1\./)
+    const qrFields = JSON.parse(Buffer.from((intent.qrPayload || '').split('.')[1] || '', 'base64url').toString('utf8'))
+    assert.equal(qrFields.intentRef, intent.intentRef)
+    assert.equal(qrFields.amountPaise, 40_000)
+    assert.equal(qrFields.mode, 'QR')
+
+    // The app settles this exact intent with notes; no web sPIN is involved.
+    state.set(intent.intentRef!, 'PAID')
+    const settled = await refreshCheckoutIntent(intent.intentId, intent.pollingToken)
+    assert.equal(settled.state, 'SETTLED')
+    assert.deepEqual(settled.changeNoteIds, ['NADI100CHANGE'])
   })
 })
 

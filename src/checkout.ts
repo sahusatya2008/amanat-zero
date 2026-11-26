@@ -63,6 +63,11 @@ function validMode(value: unknown): NadiCheckoutMode {
   return value as NadiCheckoutMode
 }
 
+function validNoteIdsOrEmpty(value: unknown): string[] {
+  if (value === undefined || value === null || value === '') return []
+  return validNoteIds(value)
+}
+
 function validNoteIds(value: unknown): string[] {
   if (!Array.isArray(value) || !value.length) {
     throw new AppError('enter at least one Nadi note ID', 400, 'NOTE_IDS_REQUIRED')
@@ -77,9 +82,9 @@ function validNoteIds(value: unknown): string[] {
 }
 
 /** Opaque, signed QR payload. Nadi scans this and confirms the amount in-app. */
-export function linkQrPayload(link: any) {
+export function linkQrPayload(link: any, intentRef?: string | null) {
   const merchant = one<any>('SELECT name, business_name FROM gateway_users WHERE id = ?', link.merchant_id)
-  const fields = {
+  const fields: Record<string, any> = {
     v: 1,
     kind: 'AMANAT_PAYMENT_LINK',
     slug: link.slug,
@@ -90,6 +95,9 @@ export function linkQrPayload(link: any) {
     sandbox: true,
     createdAt: Number(link.created_at),
   }
+  // A live checkout QR carries the intent ref so the Nadi app settles the
+  // exact intent Amanat is polling. The static link QR never does.
+  if (intentRef) fields.intentRef = String(intentRef)
   return 'AMANATPAY1.' + Buffer.from(canonical({ ...fields, sig: signAsServer(DOMAIN.gateway, fields) })).toString('base64url')
 }
 
@@ -146,7 +154,7 @@ function checkoutView(row: any) {
     mode: row.mode,
     amountPaise: Number(row.amount_paise),
     merchantName: merchant?.business_name || merchant?.name || 'Amanat merchant',
-    qrPayload: link ? linkQrPayload(link) : null,
+    qrPayload: link ? linkQrPayload(link, row.intent_ref) : null,
     approvalRef: row.approval_ref || null,
     paidAt: row.paid_at || null,
     settledAt: row.settled_at || null,
@@ -176,11 +184,14 @@ function settleIntent(row: any, remote: any) {
   }
   const link = one<any>('SELECT * FROM payment_links WHERE id = ?', row.link_id)
   if (!link) throw new AppError('payment link not found', 404, 'NOT_FOUND')
-  const notesUsed = Boolean(row.note_ids_json && JSON.parse(row.note_ids_json).length)
   const provider = row.mode === 'SNSX_BANK' ? 'SNSX_BANK' : 'NADI_PAY'
   const paymentId = 'pay_' + randomUUID()
   const railRef = remote?.railRef || `CHECKOUT-${randomUUID()}`
   const receiptRef = String(remote?.receiptRef || row.receipt_ref || railRef)
+  const changeJson = Array.isArray(remote?.changeNoteIds) && remote.changeNoteIds.length
+    ? canonical(remote.changeNoteIds.map((entry: unknown) => String(entry)))
+    : row.change_note_ids_json
+  const notesUsed = Boolean(changeJson && JSON.parse(changeJson).length) || Boolean(row.note_ids_json && JSON.parse(row.note_ids_json).length)
   const createdAt = Date.now()
   const fields = {
     id: paymentId,
@@ -222,7 +233,7 @@ function settleIntent(row: any, remote: any) {
       createdAt,
       row.mode,
       row.intent_ref,
-      row.change_note_ids_json || null,
+      changeJson || null,
       receiptRef,
     )
     const settlementId = 'gset_' + randomUUID()
@@ -242,10 +253,12 @@ function settleIntent(row: any, remote: any) {
     )
     run(
       `UPDATE gateway_checkout_intents
-       SET state = 'SETTLED', remote_state = ?, receipt_ref = ?, payment_id = ?, settled_at = ?, updated_at = ?
+       SET state = 'SETTLED', remote_state = ?, receipt_ref = ?, change_note_ids_json = COALESCE(?, change_note_ids_json),
+           payment_id = ?, settled_at = ?, updated_at = ?
        WHERE id = ?`,
       String(remote?.state || 'PAID'),
       receiptRef,
+      changeJson || null,
       paymentId,
       createdAt,
       createdAt,
@@ -323,7 +336,10 @@ export async function createCheckoutIntent(input: any) {
   const registeredUser = userForPhone(digits)
   assertPayerAllowed(link, digits, registeredUser)
   const amountPaise = Number(link.amount_paise)
-  const notes = mode === 'SNSX_BANK' ? [] : validNoteIds(input?.note_ids)
+  // SNSX Bank netbanking never uses notes. Nadi direct payment requires them.
+  // QR may be paid by notes entered here or by scanning the live intent QR in
+  // the Nadi app, so note IDs are optional for QR.
+  const notes = mode === 'NADI_PAY' ? validNoteIds(input?.note_ids) : validNoteIdsOrEmpty(input?.note_ids)
   if (notes.length && amountPaise % 10_000 !== 0) {
     throw new AppError(
       'Nadi digital notes are issued in ₹100 denominations. Use SNSX Bank netbanking for amounts that are not whole ₹100 steps.',
@@ -399,12 +415,16 @@ export async function createCheckoutIntent(input: any) {
       )
       row = one<any>('SELECT * FROM gateway_checkout_intents WHERE id = ?', id)!
     } else {
-      const spin = String(input?.spin || '').trim()
-      if (!/^[0-9]{4,8}$/.test(spin)) {
-        throw new AppError('enter your 4–8 digit SNSX Bank sPIN to start netbanking', 400, 'SPIN_REQUIRED')
+      // Netbanking starts with sPIN; QR starts in the Nadi app and needs no
+      // web-side sPIN. The banking PIN is only ever entered in that app.
+      if (mode === 'SNSX_BANK') {
+        const spin = String(input?.spin || '').trim()
+        if (!/^[0-9]{4,8}$/.test(spin)) {
+          throw new AppError('enter your 4–8 digit SNSX Bank sPIN to start netbanking', 400, 'SPIN_REQUIRED')
+        }
+        const verified = await nadiVerifySpin({ phone: digits, spin })
+        if (!verified?.ok) throw new AppError('the sPIN was not accepted', 403, 'SPIN_INVALID')
       }
-      const verified = await nadiVerifySpin({ phone: digits, spin })
-      if (!verified?.ok) throw new AppError('the sPIN was not accepted', 403, 'SPIN_INVALID')
       const remote = await nadiCreatePaymentIntent({ intentRef, phone: digits, amountPaise, mode, payerName })
       run(
         `UPDATE gateway_checkout_intents
@@ -473,6 +493,14 @@ export async function refreshCheckoutIntent(id: string, token: string) {
     )
     return checkoutView(one<any>('SELECT * FROM gateway_checkout_intents WHERE id = ?', row.id))
   }
+}
+
+/** Render a live checkout QR only to a caller holding that intent's token. */
+export function checkoutQrPayload(id: string, token: string) {
+  const row = loadIntent(id, token)
+  const link = one<any>('SELECT * FROM payment_links WHERE id = ?', row.link_id)
+  if (!link) throw new AppError('payment link not found', 404, 'NOT_FOUND')
+  return linkQrPayload(link, row.intent_ref)
 }
 
 export function cancelCheckoutIntent(id: string, token: string) {

@@ -89,7 +89,7 @@ import {
 } from './gateway.ts'
 import { syncNadiForToken } from './nadi-sync.ts'
 import { isNadiIntegrationEnabled } from './nadi.ts'
-import { cancelCheckoutIntent, checkoutIntentsAdmin, createCheckoutIntent, refreshCheckoutIntent } from './checkout.ts'
+import { cancelCheckoutIntent, checkoutIntentsAdmin, checkoutQrPayload, createCheckoutIntent, refreshCheckoutIntent } from './checkout.ts'
 import { renderQrSvg } from './qr.ts'
 
 const PORT = Number(process.env.AMANAT_PORT || 8811)
@@ -275,9 +275,15 @@ export function createServer() {
       }
       if (method === 'GET' && p === '/api/gateway/webhook-events') return json(res, 200, webhookEvents())
       if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)\/qr\.svg$/))) {
-        const link = getLinkBySlug(params[0])
-        if (!link.qr_payload) throw new core.AppError('QR payload unavailable for this link', 409, 'QR_UNAVAILABLE')
-        return text(res, 200, renderQrSvg(params[0], String(link.qr_payload)), 'image/svg+xml')
+        const intentId = url.searchParams.get('intent')
+        const token = url.searchParams.get('token')
+        // With an intent + polling token we render the live, intent-bound QR;
+        // otherwise this remains the public static link QR.
+        const payload = intentId && token
+          ? checkoutQrPayload(intentId, token)
+          : String(getLinkBySlug(params[0]).qr_payload || '')
+        if (!payload) throw new core.AppError('QR payload unavailable for this link', 409, 'QR_UNAVAILABLE')
+        return text(res, 200, renderQrSvg(params[0] + (intentId ? ':' + intentId : ''), payload), 'image/svg+xml')
       }
       if (method === 'GET' && (params = match(p, /^\/api\/gateway\/links\/([^/]+)$/))) {
         return json(res, 200, getLinkBySlug(params[0]))

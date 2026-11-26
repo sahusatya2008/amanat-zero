@@ -449,6 +449,13 @@
             </div>
           </div>
           <div class="note" id="statusApprovalNote"></div>
+          <div id="statusQrBlock" class="section hidden">
+            <div class="section-title">Scan this live QR in the Nadi app</div>
+            <div class="qr-box"><img id="statusQrImage" alt="Live Amanat checkout QR code" /></div>
+            <textarea id="statusQrPayload" readonly rows="2"></textarea>
+            <button class="btn ghost sm" id="copyStatusQr" type="button" style="margin-top:8px">Copy live payload</button>
+            <p class="tiny muted">The QR carries this checkout reference, so the app settles the same request this page is polling.</p>
+          </div>
           <div id="statusError" class="alert hidden"></div>
           <div class="success-actions">
             <button class="btn ghost sm" id="statusRefresh" type="button">Refresh status</button>
@@ -947,7 +954,7 @@ function selectMode(mode) {
   const labels = {
     SNSX_BANK: 'Open SNSX Bank approval flow',
     NADI_PAY: 'Pay with Nadi notes',
-    QR: 'I have scanned — wait for approval',
+    QR: 'Open approval in Nadi app',
     AMANAT_BALANCE: 'Pay with sandbox balance',
   }
   $('startBtn').textContent = labels[mode] || 'Continue'
@@ -957,7 +964,11 @@ function selectMode(mode) {
 }
 
 function showQrPayload() {
-  const url = '/api/gateway/links/' + encodeURIComponent(slug) + '/qr.svg'
+  const base = '/api/gateway/links/' + encodeURIComponent(slug) + '/qr.svg'
+  const live = activeIntent && !activeIntent.offline && activeIntent.intentId && activeIntent.pollingToken
+  const url = live
+    ? base + '?intent=' + encodeURIComponent(activeIntent.intentId) + '&token=' + encodeURIComponent(activeIntent.pollingToken)
+    : base
   $('qrImage').src = url
   $('qrImage').onerror = () => {
     $('qrImage').classList.add('hidden')
@@ -967,7 +978,19 @@ function showQrPayload() {
     $('qrImage').classList.remove('hidden')
     $('qrFallback').classList.add('hidden')
   }
-  $('qrPayload').value = String(link?.qr_payload || '')
+  $('qrPayload').value = String((live && activeIntent.qrPayload) || link?.qr_payload || '')
+  $('statusQrBlock').classList.toggle('hidden', !live)
+  if (live) {
+    $('statusQrImage').src = url
+    $('statusQrPayload').value = String(activeIntent.qrPayload || '')
+  }
+}
+
+$('copyStatusQr').onclick = async () => {
+  const value = $('statusQrPayload').value
+  if (!value) { toast('No live QR payload is available'); return }
+  try { await navigator.clipboard.writeText(value); toast('Live payload copied') }
+  catch { toast('Copy is unavailable — select the payload manually') }
 }
 
 $('copyQr').onclick = async () => {
@@ -1089,13 +1112,9 @@ $('startBtn').onclick = async () => {
   if (!phone) { $('payerPhone').focus(); toast('Enter the phone registered with your bank or Nadi account'); return }
   const payerName = $('payerName').value.trim()
 
-  if (usesNotes(selectedMode)) {
+  if (usesNotes(selectedMode) && noteEntries.length) {
     if (Number(link.amount_paise || 0) % 10_000 !== 0) {
       showModeError('Notes not supported for this amount', 'Nadi digital notes are issued in ₹100 denominations, so this amount cannot be settled with notes.', 'Use SNSX Bank netbanking for this payment.')
-      return
-    }
-    if (!noteEntries.length) {
-      showModeError('No notes selected', 'Add at least one unique note ID or code before paying.', 'Enter a note ID, then press Add or Enter.')
       return
     }
     const total = noteEntries.reduce((sum, entry) => sum + Number(entry.amountPaise || 0), 0)
@@ -1158,6 +1177,7 @@ async function createIntent(body) {
       mode: body.mode,
       amountPaise: pick(result, 'amountPaise', 'amount_paise') ?? link?.amount_paise,
       merchantName: pick(result, 'merchantName', 'merchant_name') || link?.merchant_business || link?.merchant_name,
+      qrPayload: pick(result, 'qrPayload', 'qr_payload') || '',
       startedAt: Date.now(),
       noteIds: body.noteIds || [],
       phone: body.phone,
@@ -1309,6 +1329,7 @@ function showPendingIntent(intent) {
   activeIntent = intent
   $('statusError').classList.add('hidden')
   renderStatus()
+  if (intent.mode === 'QR' || selectedMode === 'QR') showQrPayload()
   show('statusPane')
   if (!intent.offline && !isTerminal(intent.state)) startPolling()
 }
@@ -1353,6 +1374,7 @@ function renderStatus() {
   $('statusRefresh').classList.toggle('hidden', !!intent.offline || terminal)
   $('statusSync').classList.toggle('hidden', !intent.offline)
   $('statusBack').classList.toggle('hidden', !terminal)
+  if (String(intent.mode || '') === 'QR') showQrPayload()
   startTimer()
 }
 
