@@ -27,10 +27,11 @@
   a { color: var(--mint); text-decoration: none }
   a:hover { text-decoration: underline }
   button { font: inherit; cursor: pointer }
-  input, select { width: 100%; background: #081222; border: 1px solid var(--line); color: var(--text);
+  input, select, textarea { width: 100%; background: #081222; border: 1px solid var(--line); color: var(--text);
     padding: 11px 12px; border-radius: 9px; font: inherit; outline: none; transition: border-color .15s, box-shadow .15s }
-  input:focus, select:focus { border-color: #2e6a8f; box-shadow: 0 0 0 3px #3fe0b014 }
-  input::placeholder { color: #5c7495 }
+  textarea { resize: vertical; min-height: 62px }
+  input:focus, select:focus, textarea:focus { border-color: #2e6a8f; box-shadow: 0 0 0 3px #3fe0b014 }
+  input::placeholder, textarea::placeholder { color: #5c7495 }
   label { display: block; color: var(--muted); font-size: 12px; font-weight: 600; margin: 12px 0 5px }
   .hidden { display: none !important }
   .muted { color: var(--muted) }
@@ -54,6 +55,7 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
     box-shadow: 0 26px 70px #00000055; overflow: hidden }
   .card-pad { padding: 22px }
+  .divider { border-top: 1px solid #14243a; margin: 16px 0 }
 
   /* order summary */
   .merchant { display: flex; align-items: center; gap: 11px; padding-bottom: 16px; border-bottom: 1px solid #14243a }
@@ -94,14 +96,15 @@
   .tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 8px; border-radius: 7px; font-weight: 700; font-size: 12.5px }
   .tabs button.on { background: #12283f; color: var(--text) }
 
-  .providers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px }
-  .provider { border: 1px solid var(--line); background: #0a1628; border-radius: 11px; padding: 11px; display: flex; gap: 9px; align-items: center; text-align: left; color: var(--text); transition: border-color .15s, background .15s }
-  .provider:hover { border-color: #2b5478 }
-  .provider.on { border-color: #2b9a72; background: #0b2a22; box-shadow: 0 0 0 1px #2b9a7233 }
-  .provider .logo { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 11px; flex: 0 0 auto; background: #10283f; color: var(--blue) }
-  .provider.on .logo { background: #123b31; color: var(--mint) }
-  .provider b { display: block; font-size: 12.5px }
-  .provider span { display: block; color: var(--muted); font-size: 10px }
+  .modes, .providers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px }
+  .provider, .mode-card { border: 1px solid var(--line); background: #0a1628; border-radius: 11px; padding: 11px; display: flex; gap: 9px; align-items: center; text-align: left; color: var(--text); transition: border-color .15s, background .15s }
+  .provider:hover, .mode-card:hover { border-color: #2b5478 }
+  .provider.on, .mode-card.on { border-color: #2b9a72; background: #0b2a22; box-shadow: 0 0 0 1px #2b9a7233 }
+  .mode-card .logo, .provider .logo { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 11px; flex: 0 0 auto; background: #10283f; color: var(--blue) }
+  .mode-card.on .logo, .provider.on .logo { background: #123b31; color: var(--mint) }
+  .mode-card b, .provider b { display: block; font-size: 12.5px }
+  .mode-card span, .provider span { display: block; color: var(--muted); font-size: 10px }
+  .mode-card .flag { margin-left: auto; font-size: 9.5px; white-space: nowrap }
 
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent;
     border-radius: 10px; padding: 12px 16px; font-weight: 750; font-size: 13.5px; transition: filter .15s, opacity .15s }
@@ -110,8 +113,10 @@
   .btn.primary:disabled { opacity: .55; cursor: not-allowed }
   .btn.ghost { background: #0b1729; border-color: var(--line); color: var(--text) }
   .btn.soft { background: #0b2a22; border-color: #1f5c49; color: var(--mint) }
+  .btn.danger { background: #2a0b11; border-color: #5c1c28; color: var(--red) }
   .btn.sm { padding: 7px 10px; font-size: 12px; border-radius: 8px }
   .btn.link { background: transparent; border: 0; color: var(--mint); padding: 0; font-weight: 650; font-size: 12px; text-decoration: underline }
+  .btn:disabled { opacity: .5; cursor: not-allowed }
 
   .wallet-box { display: flex; align-items: center; gap: 10px; background: #0a1628; border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; margin-top: 5px }
   .wallet-box .dot { width: 26px; height: 26px; border-radius: 50%; background: #123b31; color: var(--mint); display: grid; place-items: center; font-size: 11px; flex: 0 0 auto }
@@ -120,7 +125,7 @@
   .wallet-box .right { margin-left: auto; text-align: right; color: var(--mint); font-weight: 800; font-size: 13px }
 
   .identity-line { display: flex; align-items: center; gap: 9px; border: 1px solid #1f5c49; background: #0b2a22; border-radius: 11px; padding: 10px 11px; font-size: 12px }
-  .identity-line .ic { width: 26px; height: 26px; border-radius: 8px; background: #123b31; display: grid; place-items: center; color: var(--mint); font-size: 11px }
+  .identity-line .ic { width: 26px; height: 26px; border-radius: 8px; background: #123b31; display: grid; place-items: center; color: var(--mint); font-size: 11px; flex: 0 0 auto }
   .identity-line b { display: block; font-size: 12.5px } .identity-line span { color: var(--muted); font-size: 10.5px }
   .identity-line button { margin-left: auto }
 
@@ -136,6 +141,17 @@
   .pill.bad { color: var(--red); border-color: #5c1c28; background: #2a0b11 }
   .pill.info { color: var(--blue); border-color: #1c3c5c; background: #0b1c2a }
 
+  .field-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end }
+  .field-row .btn { margin: 0; white-space: nowrap }
+  .field-row label { margin-top: 0 }
+  .note-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; min-height: 24px }
+  .note-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #1f5c49; background: #0b2a22; color: var(--mint); border-radius: 999px; padding: 4px 9px; font-size: 11px }
+  .note-chip button { border: 0; background: transparent; color: var(--muted); font-size: 13px; line-height: 1; padding: 0 }
+  .note-chip button:hover { color: var(--red) }
+  .qr-box { background: #f4f7fb; border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; place-items: center; margin-top: 10px }
+  .qr-box img { display: block; width: min(210px, 100%); height: auto; background: #fff }
+  .qr-box .fallback { color: #3b4d66; font-size: 11px; text-align: center }
+
   .note { border: 1px solid #2a4466; background: #0a1a2c; color: var(--muted); border-radius: 10px; padding: 10px 12px; font-size: 11.5px; margin-top: 12px }
   .note b { color: var(--text) }
   .alert { border-radius: 10px; padding: 10px 12px; font-size: 12px; margin-top: 12px; border: 1px solid #5b2630; background: #2a0f15; color: var(--red) }
@@ -145,7 +161,17 @@
   .demo-chip { border: 1px dashed #2a4466; background: transparent; color: var(--muted); border-radius: 999px; padding: 5px 9px; font-size: 10.5px }
   .demo-chip:hover { border-color: var(--mint); color: var(--mint) }
 
+  .status-panel { border: 1px solid var(--line); background: #0a1628; border-radius: 12px; padding: 13px; margin-top: 14px }
+  .status-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .status-top .timer { margin-left: auto; color: var(--muted2); font-size: 11px }
+  .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 12px; font-size: 12px }
+  .status-grid span { color: var(--muted) } .status-grid b { font-weight: 650; text-align: right; word-break: break-all }
+  .status-main { margin-top: 12px; font-size: 13px }
+  .offline-row { display: flex; align-items: center; gap: 8px; border: 1px dashed #2a4466; border-radius: 9px; padding: 8px 10px; margin-top: 8px; font-size: 11.5px; color: var(--muted) }
+  .offline-row .acts { margin-left: auto; display: flex; gap: 6px }
+
   .spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #04140f44; border-top-color: #04140f; animation: spin .7s linear infinite }
+  .spinner.mint { border-color: #3fe0b044; border-top-color: #3fe0b0 }
   @keyframes spin { to { transform: rotate(360deg) } }
   .skeleton { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #0f1e33, #162a45, #0f1e33); background-size: 200% 100%; animation: shimmer 1.3s linear infinite }
   @keyframes shimmer { to { background-position: -200% 0 } }
@@ -186,12 +212,14 @@
     .page { padding-top: 18px }
     .card-pad { padding: 17px }
     .amount { font-size: 32px }
-    .providers { grid-template-columns: 1fr }
+    .modes, .providers { grid-template-columns: 1fr }
+    .field-row { grid-template-columns: 1fr }
+    .status-grid { grid-template-columns: 1fr }
     .topbar-in { height: 56px }
     .brand { font-size: 13.5px }
     .brand small { font-size: 9px }
   }
-body.nadi-on [data-partner-web] { display:none !important }
+  body.nadi-on [data-partner-web] { display:none !important }
 </style>
 </head>
 <body>
@@ -200,7 +228,7 @@ body.nadi-on [data-partner-web] { display:none !important }
   <div class="topbar-in">
     <div class="brand">SNSX <span>Fin System</span> · Amanat Pay<small>Payments with rules, not just a tap</small></div>
     <span class="badge">SANDBOX</span>
-    <div class="secure"><span class="lock">▮</span><span>Signed receipt · Local rails only</span></div>
+    <div class="secure"><span class="lock">▮</span><span>Signed receipt · Local rails only</span><button class="btn link" id="topDashboard" type="button">Go to my dashboard</button></div>
   </div>
 </header>
 
@@ -253,7 +281,7 @@ body.nadi-on [data-partner-web] { display:none !important }
 
         <div id="loadingPane">
           <div class="pay-head"><h1>Preparing checkout</h1></div>
-          <p class="sub">Fetching the signed payment link…</p>
+          <p class="sub">Fetching the payment link…</p>
           <div class="section" style="display:grid;gap:10px">
             <div class="skeleton" style="width:40%"></div>
             <div class="skeleton" style="width:100%;height:38px"></div>
@@ -264,25 +292,30 @@ body.nadi-on [data-partner-web] { display:none !important }
 
         <div id="fatalPane" class="hidden center" style="padding:14px 0 6px">
           <div style="font-size:34px;margin-bottom:8px">⚠</div>
-          <h1 style="font-size:18px;margin:0 0 6px">Checkout unavailable</h1>
-          <p class="sub" id="fatalMessage" style="margin-bottom:14px"></p>
-          <a class="btn ghost sm" href="/gateway">Go to Amanat dashboard</a>
+          <h1 id="fatalTitle" style="font-size:18px;margin:0 0 6px"></h1>
+          <p class="sub" id="fatalMessage" style="margin-bottom:10px"></p>
+          <div class="note" id="fatalNext"></div>
+          <div class="success-actions">
+            <button class="btn ghost sm" id="fatalRetry" type="button">Try again</button>
+            <button class="btn soft sm" id="fatalDashboard" type="button">Go to my dashboard</button>
+          </div>
         </div>
 
-        <!-- sign in / quick register -->
+        <!-- Amanat account sign-in, only needed for the balance sandbox option -->
         <div id="authPane" class="hidden">
-          <div class="pay-head"><h1>Sign in to pay</h1><span class="step">Step 1 of 2</span></div>
-          <p class="sub">Sign in with the same phone registered on your SNSX Bank or Nadi Pay account.</p>
+          <div class="pay-head"><h1>Use your Amanat account</h1><span class="step">Optional</span></div>
+          <p class="sub">An account is only needed for the Amanat balance sandbox option. SNSX Bank, Nadi Pay notes and QR checkout work as a guest.</p>
+          <button class="btn soft" id="guestBtn" type="button" style="width:100%">Pay as guest — no Amanat account needed</button>
 
           <div class="tabs">
-            <button id="tabSignin" class="on">I have an account</button>
-            <button id="tabRegister">New here</button>
+            <button id="tabSignin" class="on" type="button">I have an account</button>
+            <button id="tabRegister" type="button">New here</button>
           </div>
 
           <div id="signinForm">
             <label for="loginPhone">Registered phone</label>
             <input id="loginPhone" inputmode="tel" autocomplete="tel" placeholder="+919900000001" />
-            <button class="btn primary" id="signinBtn">Continue</button>
+            <button class="btn primary" id="signinBtn" type="button">Continue</button>
             <p class="tiny muted" style="margin-top:8px">No password or OTP in sandbox. Sign-in is phone-based only.</p>
           </div>
 
@@ -291,85 +324,166 @@ body.nadi-on [data-partner-web] { display:none !important }
             <input id="regName" autocomplete="name" placeholder="Aarav Sharma" />
             <label for="regPhone">Phone</label>
             <input id="regPhone" inputmode="tel" autocomplete="tel" placeholder="+919900000001" />
-            <button class="btn primary" id="registerBtn">Create sandbox account &amp; continue</button>
+            <button class="btn primary" id="registerBtn" type="button">Create sandbox account &amp; continue</button>
             <p class="tiny muted" style="margin-top:8px">Accounts start with ₹5,000 in sandbox credits. No real money and no KYC document required here.</p>
           </div>
 
-          <div class="note"><b>How matching works.</b> Amanat shows only accounts registered with your exact phone. You then send a connection request, and it must be approved in the SNSX Bank or Nadi Pay app before this checkout can debit that account. No phone typing, no demo account, no auto-provisioning, no forged acceptance.</div>
+          <div class="note"><b>Guest checkout stays guest.</b> This checkout uses its own session key and never loads a merchant dashboard session. Signing in here does not grant approval on the web — partner approval always happens in the SNSX Bank or Nadi Pay app.</div>
         </div>
 
-        <!-- choose a matching SNSX / Nadi account -->
+        <!-- matching partner accounts, only for the Amanat balance option -->
         <div id="identityPane" class="hidden">
-          <div class="pay-head"><h1>Choose an account</h1><span class="step">Step 2 of 2</span></div>
-          <p class="sub">Only SNSX Bank / Nadi Pay accounts registered with your exact Amanat phone are listed. The request must be approved in the matching app before you can pay.</p>
+          <div class="pay-head"><h1>Connect an account for balance payment</h1><span class="step">Sandbox only</span></div>
+          <p class="sub">Amanat balance payments need an accepted SNSX Bank / Nadi Pay connection. Requests must be approved in the matching app.</p>
 
           <div id="availableAccounts" class="list" style="margin-top:12px"></div>
           <div id="pendingNote" class="note hidden"></div>
           <div id="identityError" class="alert hidden"></div>
 
-          <button class="btn ghost sm" id="refreshAccounts" style="width:100%;margin-top:8px">Re-check matching accounts</button>
-          <a class="btn ghost sm" id="openPartnerApp" href="/partner" target="_blank" style="width:100%;margin-top:8px" data-partner-web>Open partner app</a>
-          <button class="btn ghost sm" id="backToPay" style="width:100%;margin-top:8px">Back</button>
+          <button class="btn ghost sm" id="refreshAccounts" type="button" style="width:100%;margin-top:8px">Re-check matching accounts</button>
+          <a class="btn ghost sm" id="openPartnerApp" href="/partner" target="_blank" rel="noopener" style="width:100%;margin-top:8px" data-partner-web>Open partner app</a>
+          <button class="btn soft sm" id="identityGuest" type="button" style="width:100%;margin-top:8px">Pay as guest instead</button>
+          <button class="btn ghost sm" id="backToPay" type="button" style="width:100%;margin-top:8px">Back to payment modes</button>
         </div>
 
-        <!-- ready to pay -->
-        <div id="payPane" class="hidden">
-          <div class="pay-head"><h1>Confirm payment</h1><span class="step">Ready</span></div>
-          <p class="sub">Review the debit and complete the sandbox payment.</p>
+        <!-- mode selection and mode-specific forms -->
+        <div id="modePane" class="hidden">
+          <div class="pay-head"><h1>Choose how to pay</h1><span class="step" id="modeStep">Step 1 of 2</span></div>
+          <p class="sub" id="modeSub">Guest checkout is supported. Banking approval happens only in the SNSX Bank app.</p>
+
+          <div class="identity-line">
+            <span class="ic">◎</span>
+            <div><b id="payerIdentityLabel">Pay as guest</b><span id="payerIdentityNote">No Amanat account needed to pay with your bank or Nadi phone.</span></div>
+            <button class="btn link" id="changeIdentity" type="button">Use Amanat account</button>
+          </div>
 
           <div class="section" style="border-top:0;margin-top:14px;padding-top:0">
-            <div class="section-title">Paying with</div>
-            <div class="identity-line">
-              <span class="ic">✓</span>
-              <div><b id="payIdentityLabel">SNSX Bank</b><span id="payIdentityRef">—</span></div>
-              <button class="btn link" id="changeIdentity">Change</button>
+            <div class="section-title">Payment modes</div>
+            <div class="modes" id="modeCards"></div>
+            <div id="modeUnavailable" class="note hidden"></div>
+          </div>
+
+          <div class="section" id="payerFields">
+            <div class="section-title" id="payerFieldsTitle">Payer details</div>
+            <label for="payerPhone">SNSX Bank / Nadi phone</label>
+            <input id="payerPhone" inputmode="tel" autocomplete="tel" placeholder="+919900000001" />
+            <label for="payerName">Your name (optional)</label>
+            <input id="payerName" autocomplete="name" placeholder="Aarav Sharma" />
+            <div id="spinFields">
+              <label for="spinInput">Start-up sPIN</label>
+              <input id="spinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Used only to open the flow" />
+              <div class="note"><b>Your banking PIN is entered only in the SNSX Bank Android app.</b> The start-up sPIN is forwarded once to Nadi to open the flow; Amanat never approves, stores or displays it.</div>
             </div>
           </div>
 
-          <div class="section">
+          <div id="notesBlock" class="section hidden">
+            <div class="section-title">Nadi Pay notes</div>
+            <p class="tiny muted">Enter unique note IDs or codes. Overpayment is allowed; any change note IDs are returned after confirmation.</p>
+            <div class="field-row">
+              <div><label for="noteCode">Note ID / code</label><input id="noteCode" placeholder="NOTE-500" /></div>
+              <div><label for="noteValue">Value ₹ (if not in code)</label><input id="noteValue" type="number" min="0" step="0.01" placeholder="Auto" /></div>
+              <button class="btn ghost sm" id="addNote" type="button">Add</button>
+            </div>
+            <div class="note-chips" id="noteChips"></div>
+            <div class="fee-box" id="noteSummary">
+              <div class="fee-line"><span>Selected notes</span><b id="noteCount">0</b></div>
+              <div class="fee-line"><span>Selected total</span><b id="noteTotal">₹0.00</b></div>
+              <div class="fee-line"><span>Amount due</span><b id="noteDue">₹0.00</b></div>
+              <div class="fee-line total"><span id="noteBalanceLabel">Still needed</span><b id="noteBalance">₹0.00</b></div>
+            </div>
+            <div class="note"><b>Offline capable.</b> If the network drops, the note IDs are saved on this device as a pending receipt and synced when you are back online. No sPIN is saved.</div>
+          </div>
+
+          <div id="qrBlock" class="section hidden">
+            <div class="section-title">Scan to pay</div>
+            <div class="qr-box">
+              <img id="qrImage" alt="Amanat payment QR code" />
+              <div id="qrFallback" class="fallback hidden">The QR image could not be loaded. Copy the payload below and use the Nadi app's manual entry.</div>
+            </div>
+            <label for="qrPayload">Payment payload — copy manually if needed</label>
+            <textarea id="qrPayload" readonly rows="3"></textarea>
+            <button class="btn ghost sm" id="copyQr" type="button" style="margin-top:8px">Copy payload</button>
+            <div class="note"><b>Scan this QR in the Nadi app.</b> Confirm there. The banking PIN is entered only in the SNSX Bank Android app; this page never approves a payment.</div>
+          </div>
+
+          <div id="balanceBlock" class="section hidden">
             <div class="section-title">Sandbox wallet</div>
             <div class="wallet-box">
               <span class="dot">₹</span>
               <div><b id="walletBalance">₹0.00</b><span>Available sandbox credits</span></div>
               <span class="right" id="walletAfter">—</span>
             </div>
+            <div class="tiny muted" id="balanceConnection">—</div>
+            <div id="lowBalance" class="alert gold hidden">
+              <div id="lowBalanceText">Your sandbox balance is too low for this payment.</div>
+              <button class="btn soft sm" id="topupBtn" type="button" style="margin-top:8px">Add ₹1,000 sandbox credits</button>
+            </div>
           </div>
 
-          <div id="payError" class="alert hidden"></div>
-          <div id="lowBalance" class="alert gold hidden">
-            <div id="lowBalanceText">Your sandbox balance is too low for this payment.</div>
-            <button class="btn soft sm" id="topupBtn" style="margin-top:8px">Add ₹1,000 sandbox credits</button>
-          </div>
+          <div id="modeError" class="alert hidden"></div>
+          <button class="btn primary" id="startBtn" type="button">Continue</button>
+          <p class="tiny muted center" style="margin-top:10px" id="modeFootnote">0% Amanat platform fee on UPI · closed-loop sandbox, no real money.</p>
 
-          <button class="btn primary" id="payBtn">Pay <span id="payBtnAmount">securely</span></button>
-          <p class="tiny muted center" style="margin-top:10px">Signed, idempotent and locally settled. No external app or bank API is contacted.</p>
+          <div class="divider"></div>
+          <div id="offlineSection" class="hidden">
+            <div class="section-title">Pending receipts on this device</div>
+            <div id="offlineList"></div>
+            <button class="btn ghost sm" id="syncAll" type="button" style="margin-top:8px">Sync now</button>
+          </div>
+        </div>
+
+        <!-- approval / polling status -->
+        <div id="statusPane" class="hidden">
+          <div class="pay-head"><h1 id="statusTitle">Payment in progress</h1><span class="step" id="statusStep">Waiting</span></div>
+          <p class="sub" id="statusSub">Checking the payment request…</p>
+          <div class="status-panel">
+            <div class="status-top">
+              <span class="pill wait" id="statusPill">PENDING_APPROVAL</span>
+              <span class="timer" id="statusTimer">00:00</span>
+            </div>
+            <div class="status-main" id="statusMain"><span class="spinner mint"></span> Waiting for a decision…</div>
+            <div class="status-grid">
+              <span>Reference</span><b id="statusRef">—</b>
+              <span>Mode</span><b id="statusMode">—</b>
+              <span>Amount</span><b id="statusAmount">—</b>
+            </div>
+          </div>
+          <div class="note" id="statusApprovalNote"></div>
+          <div id="statusError" class="alert hidden"></div>
+          <div class="success-actions">
+            <button class="btn ghost sm" id="statusRefresh" type="button">Refresh status</button>
+            <button class="btn ghost sm" id="statusBack" type="button">Back to checkout</button>
+            <button class="btn soft sm hidden" id="statusSync" type="button">Sync now</button>
+            <button class="btn danger sm" id="statusCancel" type="button">Cancel request</button>
+          </div>
         </div>
 
         <!-- success -->
         <div id="successPane" class="hidden success">
           <div class="tick">✓</div>
-          <h2>Payment successful</h2>
+          <h2 id="successTitle">Payment successful</h2>
           <p class="paid" id="successPaid">Paid to merchant</p>
           <div class="big" id="successAmount">₹0.00</div>
-          <div class="verify-ok" id="verifyState"><span class="spinner" style="width:11px;height:11px;border-color:#3fe0b044;border-top-color:#3fe0b0"></span> Checking signature…</div>
+          <div class="verify-ok" id="verifyState"><span class="spinner mint"></span> Checking receipt…</div>
 
           <div class="receipt">
-            <div class="r-head"><span>▤</span><span>Sandbox receipt</span><span style="margin-left:auto" id="receiptState">SETTLED</span></div>
+            <div class="r-head"><span>▤</span><span>Sandbox receipt</span><span style="margin-left:auto" id="receiptState">PAID</span></div>
             <div class="r-body">
               <div class="r-line"><span>Receipt ID</span><b id="rId">—</b></div>
               <div class="r-line"><span>Rail reference</span><b id="rRail">—</b></div>
               <div class="r-line"><span>Provider</span><b id="rProvider">—</b></div>
               <div class="r-line"><span>Platform fee</span><b id="rFee">₹0.00</b></div>
               <div class="r-line"><span>Settled at</span><b id="rTime">—</b></div>
+              <div class="r-line hidden" id="changeNoteLine"><span>Change note IDs</span><b id="rChange">—</b></div>
             </div>
           </div>
 
           <div class="success-actions">
-            <button class="btn ghost sm" id="copyReceipt">Copy receipt ID</button>
-            <a class="btn soft sm" id="verifyLink" target="_blank" rel="noopener">Verify receipt</a>
-            <a class="btn ghost sm" href="/gateway">Dashboard</a>
+            <button class="btn ghost sm" id="copyReceipt" type="button">Copy receipt ID</button>
+            <a class="btn soft sm" id="verifyLink" target="_blank" rel="noopener" href="#">Verify receipt</a>
+            <button class="btn ghost sm" id="successDashboard" type="button">Go to my dashboard</button>
           </div>
-          <p class="tiny muted" style="margin-top:14px">Receipt signatures can be checked by anyone at the public verification endpoint. No real money moved.</p>
+          <p class="tiny muted" style="margin-top:14px" id="successNotice">Receipts can be checked at the public verification endpoint. No real money moved.</p>
         </div>
 
       </div>
@@ -391,19 +505,53 @@ body.nadi-on [data-partner-web] { display:none !important }
 /* Setup                                                               */
 /* ------------------------------------------------------------------ */
 const $ = (id) => document.getElementById(id)
-const TOKEN_KEY = 'amanat_gateway_token'
+/* Checkout never reads or writes the merchant dashboard session key. */
+const TOKEN_KEY = 'amanat_checkout_token'
+const OFFLINE_KEY = 'amanat_checkout_offline_v1'
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '')
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const inr = (paise) => '₹' + (Number(paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const dt = (ts) => ts ? new Date(ts).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'medium' }) : '—'
+const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random())
+const pick = (obj, ...keys) => { for (const key of keys) if (obj && obj[key] !== undefined && obj[key] !== null) return obj[key]; return undefined }
+const timeValue = (v) => {
+  if (v === undefined || v === null || v === '') return 0
+  const n = Number(v)
+  if (Number.isFinite(n) && n > 0) return n
+  const parsed = Date.parse(String(v))
+  return Number.isFinite(parsed) ? parsed : 0
+}
+const dt = (v) => v ? new Date(timeValue(v)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'medium' }) : '—'
+const short = (v, n = 22) => String(v || '—').length > n ? String(v).slice(0, n) + '…' : String(v || '—')
 
-let token = localStorage.getItem(TOKEN_KEY) || ''
+const MODES = [
+  { id: 'SNSX_BANK', label: 'SNSX Bank', sub: 'Netbanking · approve in app', logo: 'SB' },
+  { id: 'NADI_PAY', label: 'Nadi Pay notes', sub: 'Note IDs · offline capable', logo: 'NP' },
+  { id: 'QR', label: 'QR scan', sub: 'Scan in Nadi app · copyable payload', logo: 'QR' },
+  { id: 'AMANAT_BALANCE', label: 'Amanat balance', sub: 'Sandbox credits · signed in', logo: '₹' },
+]
+const MODE_ALIASES = {
+  SNSX_BANK: 'SNSX_BANK', SNSX: 'SNSX_BANK', NETBANKING: 'SNSX_BANK', SNSX_NETBANKING: 'SNSX_BANK',
+  NADI_PAY: 'NADI_PAY', NADI: 'NADI_PAY', NOTES: 'NADI_PAY', NADI_NOTES: 'NADI_PAY',
+  QR: 'QR', QR_SVG: 'QR', QR_CODE: 'QR',
+  AMANAT_BALANCE: 'AMANAT_BALANCE', BALANCE: 'AMANAT_BALANCE', AMANAT: 'AMANAT_BALANCE', WALLET: 'AMANAT_BALANCE',
+}
+const modeLabel = (mode) => (MODES.find((m) => m.id === mode) || {}).label || String(mode || '—')
+const usesNotes = (mode) => mode === 'NADI_PAY' || mode === 'QR'
+
 let link = null
 let me = null
+let checkoutToken = localStorage.getItem(TOKEN_KEY) || ''
 let selectedConnectionId = ''
+let selectedMode = 'SNSX_BANK'
+let offeredModes = null
+let noteEntries = []
+let activeIntent = null
+let pollTimer = null
+let pollTick = null
+let polling = false
 let busy = false
-let completed = false
 let nadiIntegration = false
+let activeIdempotencyKey = ''
 
 async function detectIntegration() {
   try {
@@ -415,8 +563,9 @@ async function detectIntegration() {
   document.body.classList.toggle('nadi-on', nadiIntegration)
 }
 
-const panes = ['loadingPane', 'fatalPane', 'authPane', 'identityPane', 'payPane', 'successPane']
+const panes = ['loadingPane', 'fatalPane', 'authPane', 'identityPane', 'modePane', 'statusPane', 'successPane']
 function show(pane) {
+  if (pane !== 'statusPane') stopPolling()
   for (const id of panes) $(id).classList.toggle('hidden', id !== pane)
 }
 
@@ -425,46 +574,75 @@ function toast(message) {
   node.textContent = message
   node.classList.add('show')
   clearTimeout(toast.timer)
-  toast.timer = setTimeout(() => node.classList.remove('show'), 2600)
+  toast.timer = setTimeout(() => node.classList.remove('show'), 3000)
 }
 
-async function api(path, options = {}) {
+async function api(path, options = {}, auth = false) {
   const headers = { ...(options.headers || {}) }
-  if (options.body) headers['content-type'] = 'application/json'
-  if (token) headers['x-gateway-token'] = token
-  const response = await fetch(path, { ...options, headers })
+  if (options.body && !headers['content-type']) headers['content-type'] = 'application/json'
+  if (auth && checkoutToken) headers['x-gateway-token'] = checkoutToken
+  let response
+  try {
+    response = await fetch(path, { ...options, headers })
+  } catch {
+    const error = new Error('Network request failed')
+    error.code = 'NETWORK_ERROR'
+    throw error
+  }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    const error = new Error(data?.error?.message || 'HTTP ' + response.status)
-    error.code = data?.error?.code || 'HTTP_ERROR'
+    const error = new Error(data?.error?.message || data?.message || 'HTTP ' + response.status)
+    error.code = data?.error?.code || (response.status === 503 ? 'SERVICE_UNAVAILABLE' : 'HTTP_ERROR')
     error.status = response.status
     throw error
   }
   return data
 }
 
-function setToken(value) {
-  token = value || ''
-  if (token) localStorage.setItem(TOKEN_KEY, token)
+function setCheckoutToken(value) {
+  checkoutToken = value || ''
+  if (checkoutToken) localStorage.setItem(TOKEN_KEY, checkoutToken)
   else localStorage.removeItem(TOKEN_KEY)
 }
 
+function goToMyDashboard() {
+  /* Never carry a merchant id or any token in the destination URL. */
+  setCheckoutToken('')
+  activeIntent = null
+  location.assign('/gateway')
+}
+
+function stopPolling() {
+  if (pollTimer) clearInterval(pollTimer)
+  if (pollTick) clearInterval(pollTick)
+  pollTimer = null
+  pollTick = null
+}
+
+function fatal(title, message, next) {
+  stopPolling()
+  $('fatalTitle').textContent = title || 'This checkout cannot continue'
+  $('fatalMessage').textContent = message || 'The payment link did not return a reason. No payment was completed.'
+  $('fatalNext').textContent = next || 'Choose another payment mode or ask the merchant for a fresh link.'
+  $('fatalRetry').classList.toggle('hidden', !link)
+  show('fatalPane')
+}
+
 /* ------------------------------------------------------------------ */
-/* Load link and restore session                                      */
+/* Load link and session                                               */
 /* ------------------------------------------------------------------ */
 function fillSummary() {
-  $('merchantName').textContent = link.merchant_business || link.merchant_name
-  $('merchantBusiness').textContent = link.merchant_name
+  $('merchantName').textContent = link.merchant_business || link.merchant_name || 'Merchant'
+  $('merchantBusiness').textContent = link.merchant_name || '—'
   $('merchantAvatar').textContent = String(link.merchant_business || link.merchant_name || 'A').slice(0, 1).toUpperCase()
-  $('productName').textContent = link.product_name
+  $('productName').textContent = link.product_name || 'Payment'
   $('productDesc').textContent = link.description || 'No description provided.'
   $('amount').textContent = inr(link.amount_paise)
   $('feeBase').textContent = inr(link.amount_paise)
   $('feeTotal').textContent = inr(link.amount_paise)
-  $('payBtnAmount').textContent = inr(link.amount_paise)
   $('amountNote').textContent = link.state === 'OPEN'
     ? 'One-time sandbox payment · ' + expiryText()
-    : 'This payment link is ' + link.state.toLowerCase()
+    : 'This payment link is ' + String(link.state || 'unavailable').toLowerCase()
 
   if (link.photo_url) {
     $('photo').src = link.photo_url
@@ -472,7 +650,7 @@ function fillSummary() {
   }
 
   const chips = []
-  chips.push(`<span class="chip good">0% Amanat platform fee on UPI</span>`)
+  chips.push('<span class="chip good">0% Amanat platform fee on UPI</span>')
   chips.push(`<span class="chip">${esc(link.settlement_provider === 'SNSX_BANK' ? 'SNSX Bank settlement' : 'Nadi Pay settlement')}${link.settlement_account_ref_masked ? ' · ' + esc(link.settlement_account_ref_masked) : ''}</span>`)
   if (Array.isArray(link.conditions)) {
     for (const condition of link.conditions) {
@@ -482,7 +660,7 @@ function fillSummary() {
         require_nadi_identity: 'Nadi Pay identity required',
         max_payments: 'Limited payments',
       }
-      chips.push(`<span class="chip">${esc(labels[condition.type] || condition.type)}</span>`)
+      chips.push(`<span class="chip">${esc(labels[condition?.type] || condition?.type || 'Rule')}</span>`)
     }
   }
   if (link.customer_id) chips.push('<span class="chip">Customer-bound link</span>')
@@ -491,7 +669,7 @@ function fillSummary() {
 
 function expiryText() {
   if (!link?.expires_at) return 'no expiry'
-  const remaining = link.expires_at - Date.now()
+  const remaining = timeValue(link.expires_at) - Date.now()
   if (remaining <= 0) return 'expired'
   const hours = Math.floor(remaining / 3_600_000)
   if (hours >= 48) return 'expires in ' + Math.floor(hours / 24) + 'd ' + (hours % 24) + 'h'
@@ -503,37 +681,57 @@ async function loadLink() {
   try {
     link = await api('/api/gateway/links/' + encodeURIComponent(slug))
   } catch (error) {
-    $('loadingPane').classList.add('hidden')
-    show('fatalPane')
-    $('fatalMessage').textContent = error.message || 'This payment link could not be loaded.'
+    if (error.status === 404) {
+      fatal('Payment link not found', 'No payment link exists at this address.', 'Check the full URL from the merchant, or ask them to create a new link.')
+    } else {
+      fatal('Could not open this payment link', String(error.message || 'The server did not return a reason.') + ' No payment was started.', 'Try again in a moment, or open the link again from the merchant.')
+    }
     return
   }
   fillSummary()
 
-  if (link.state !== 'OPEN') {
-    show('fatalPane')
-    $('fatalMessage').textContent = link.state === 'CLOSED'
-      ? 'This payment link has been closed by the merchant.'
-      : 'This payment link is no longer open.'
+  if (link.state === 'CLOSED') {
+    fatal('This link is closed', 'The merchant closed this payment link, so it cannot accept another payment. No money was moved.', 'Ask the merchant to create a new payment link and send you the new URL.')
     return
   }
-  if (link.expires_at && Date.now() > link.expires_at) {
-    show('fatalPane')
-    $('fatalMessage').textContent = 'This payment link expired on ' + dt(link.expires_at) + '.'
+  if (link.state && link.state !== 'OPEN') {
+    fatal('This link is not open', 'The payment link state is ' + String(link.state) + ', so checkout is disabled.', 'Ask the merchant for an open link. If you already paid, keep your receipt.')
+    return
+  }
+  if (link.expires_at && Date.now() > timeValue(link.expires_at)) {
+    fatal('This link has expired', 'It expired on ' + dt(link.expires_at) + '. No payment was started.', 'Ask the merchant to generate a fresh link with a new expiry.')
     return
   }
 
-  if (!token) { show('authPane'); return }
-  try {
-    await refreshSession()
-  } catch {
-    setToken('')
-    show('authPane')
+  readOfferedModes()
+  renderOfflineList()
+
+  if (checkoutToken) {
+    try {
+      await refreshSession()
+      return
+    } catch {
+      setCheckoutToken('')
+      me = null
+    }
   }
+  showModePane()
+}
+
+function readOfferedModes() {
+  const raw = Array.isArray(link.payment_modes) && link.payment_modes.length ? link.payment_modes : null
+  offeredModes = raw ? raw.map((entry) => {
+    const value = typeof entry === 'string' ? entry : pick(entry, 'mode', 'id', 'type', 'code', 'name')
+    return MODE_ALIASES[String(value || '').toUpperCase().replace(/[-\s]+/g, '_')] || String(value || '').toUpperCase()
+  }) : null
+}
+
+function isModeOffered(mode) {
+  return !offeredModes || offeredModes.includes(mode)
 }
 
 /* ------------------------------------------------------------------ */
-/* Auth                                                               */
+/* Amanat account session (only for the balance sandbox option)        */
 /* ------------------------------------------------------------------ */
 $('tabSignin').onclick = () => {
   $('tabSignin').classList.add('on'); $('tabRegister').classList.remove('on')
@@ -546,15 +744,15 @@ $('tabRegister').onclick = () => {
 
 $('signinBtn').onclick = async () => {
   const phone = $('loginPhone').value.trim()
-  if (!phone) { $('loginPhone').focus(); return }
+  if (!phone) { $('loginPhone').focus(); toast('Enter your registered phone'); return }
   const button = $('signinBtn')
   button.disabled = true; button.innerHTML = '<span class="spinner"></span> Signing in…'
   try {
     const result = await api('/api/gateway/login', { method: 'POST', body: JSON.stringify({ phone }) })
-    setToken(result.token)
+    setCheckoutToken(result.token)
     await refreshSession()
   } catch (error) {
-    toast(error.message)
+    handleFailure(error, 'auth')
   } finally {
     button.disabled = false; button.textContent = 'Continue'
   }
@@ -571,32 +769,27 @@ $('registerBtn').onclick = async () => {
       method: 'POST',
       body: JSON.stringify({ name, phone, role: 'customer' }),
     })
-    setToken(result.token)
+    setCheckoutToken(result.token)
     await refreshSession()
   } catch (error) {
-    toast(error.message)
+    handleFailure(error, 'auth')
   } finally {
     button.disabled = false; button.textContent = 'Create sandbox account & continue'
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Session and identity                                               */
-/* ------------------------------------------------------------------ */
 async function refreshSession() {
-  me = await api('/api/gateway/me')
-  if (me.user.role === 'merchant' && me.user.id === link.merchant_id) {
-    show('fatalPane')
-    $('fatalMessage').textContent = 'You are signed in as the merchant who owns this link. Use a customer account to test checkout.'
+  me = await api('/api/gateway/me', {}, true)
+  if (me.user?.id && link?.merchant_id && me.user.id === link.merchant_id) {
+    fatal('This is your own payment link', 'The link owner cannot pay their own link. Other merchants can pay this link normally.', 'Use a different payer account, or go to your dashboard to create a link for the customer instead.')
     return
   }
-  if (!me.connections || !me.connections.length) {
+  selectedMode = 'AMANAT_BALANCE'
+  showModePane()
+  if (!(me.connections || []).length) {
     show('identityPane')
     prepareIdentityPane()
-    return
   }
-  show('payPane')
-  renderPayPane()
 }
 
 function prepareIdentityPane() {
@@ -607,16 +800,16 @@ function prepareIdentityPane() {
   const box = $('availableAccounts')
   if (!accounts.length) {
     box.innerHTML = nadiIntegration
-      ? `<div class="note"><b>No matching SNSX / Nadi account found.</b><br/>Nadi Admin has no active SNSX Bank or Nadi Pay account registered with this exact phone. Create the account in the matching Android app first. Amanat never invents an account and never accepts a phone typed here.</div>`
-      : `<div class="note"><b>No matching partner account found.</b><br/>Register this exact Amanat phone in the <a href="/partner" target="_blank">SNSX Bank / Nadi Pay partner app</a> first. Amanat never invents an account and never accepts a phone typed here.</div>`
+      ? '<div class="note"><b>No matching SNSX / Nadi account found.</b><br/>Nadi Admin has no active SNSX Bank or Nadi Pay account registered with this exact phone. Create the account in the matching Android app first. Amanat never invents an account and never accepts a phone typed here.</div>'
+      : '<div class="note"><b>No matching partner account found.</b><br/>Register this exact Amanat phone in the <a href="/partner" target="_blank" rel="noopener">SNSX Bank / Nadi Pay partner app</a> first. Amanat never invents an account and never accepts a phone typed here.</div>'
   } else {
     box.innerHTML = accounts.map((account) => {
       const action = account.state === 'AVAILABLE'
-        ? `<button class="btn soft sm" data-request-account="${esc(account.id)}">Request connection</button>`
+        ? `<button class="btn soft sm" data-request-account="${esc(account.id)}" type="button">Request connection</button>`
         : account.state === 'REJECTED'
-          ? `<button class="btn soft sm" data-request-account="${esc(account.id)}">Request again</button>`
+          ? `<button class="btn soft sm" data-request-account="${esc(account.id)}" type="button">Request again</button>`
           : account.state === 'CONNECTED'
-            ? `<button class="btn primary sm" data-use-connection="${esc(account.connection_id)}">Use this account</button>`
+            ? `<button class="btn primary sm" data-use-connection="${esc(account.connection_id)}" type="button">Use this account</button>`
             : account.state === 'PENDING'
               ? '<span class="pill wait">Waiting for app approval</span>'
               : '<span class="pill bad">Another account is already connected</span>'
@@ -628,14 +821,14 @@ function prepareIdentityPane() {
           </div>
           <span class="pill ${cls}">${esc(account.state)}</span>
         </div>
-        <div class="meta">${account.requested_at ? 'Requested ' + dt(account.requested_at) : 'Matched by your exact Amanat phone.'}${account.decision_reason ? ' · ' + esc(account.decision_reason) : ''}</div>
+        <div class="meta">${account.requested_at ? 'Requested ' + esc(dt(account.requested_at)) : 'Matched by your exact Amanat phone.'}${account.decision_reason ? ' · ' + esc(account.decision_reason) : ''}</div>
         <div class="acts">${action}</div>
       </div>`
     }).join('')
   }
   $('pendingNote').classList.toggle('hidden', !pending.length)
   if (pending.length) {
-    $('pendingNote').innerHTML = `<b>${pending.length} request waiting for app approval.</b><br/>Open the ${nadiIntegration ? 'SNSX Bank or Nadi Pay app' : 'partner app'} for the matching account and accept the request. This page does not bypass that decision.`
+    $('pendingNote').textContent = pending.length + ' request waiting for app approval. Open the ' + (nadiIntegration ? 'SNSX Bank or Nadi Pay app' : 'partner app') + ' for the matching account and accept the request. This page does not bypass that decision.'
   }
   document.querySelectorAll('[data-request-account]').forEach((button) => {
     button.onclick = async () => {
@@ -645,12 +838,12 @@ function prepareIdentityPane() {
         await api('/api/gateway/connection-requests', {
           method: 'POST',
           body: JSON.stringify({ external_id: button.dataset.requestAccount }),
-        })
+        }, true)
         toast('Request sent — approve it in the ' + (nadiIntegration ? 'SNSX Bank or Nadi Pay app' : 'partner app'))
         await refreshSession()
       } catch (error) {
         $('identityError').classList.remove('hidden')
-        $('identityError').textContent = error.message
+        $('identityError').textContent = explain(error).message
         button.disabled = false
       }
     }
@@ -658,145 +851,763 @@ function prepareIdentityPane() {
   document.querySelectorAll('[data-use-connection]').forEach((button) => {
     button.onclick = () => {
       selectedConnectionId = button.dataset.useConnection
-      show('payPane')
-      renderPayPane()
+      selectedMode = 'AMANAT_BALANCE'
+      showModePane()
     }
   })
 }
 
 $('refreshAccounts').onclick = async () => {
-  try { await refreshSession(); toast('Matching accounts refreshed') } catch (error) { toast(error.message) }
+  try { await refreshSession(); toast('Matching accounts refreshed') } catch (error) { toast(explain(error).message) }
+}
+$('backToPay').onclick = () => { selectedMode = 'AMANAT_BALANCE'; showModePane() }
+$('identityGuest').onclick = () => switchToGuest()
+$('guestBtn').onclick = () => switchToGuest()
+
+function switchToGuest() {
+  setCheckoutToken('')
+  me = null
+  selectedConnectionId = ''
+  selectedMode = 'SNSX_BANK'
+  showModePane()
+  toast('Paying as guest')
 }
 
-$('backToPay').onclick = () => { show('payPane'); renderPayPane() }
+function switchToAccount() {
+  if (checkoutToken && me) return
+  $('authPane').classList.remove('hidden')
+  show('authPane')
+  $('loginPhone').focus()
+}
 
-function renderPayPane() {
-  const connection = me.connections.find((c) => c.id === selectedConnectionId) || me.connections[0]
-  if (!connection) { show('identityPane'); prepareIdentityPane(); return }
-  selectedConnectionId = connection.id
-  $('payIdentityLabel').textContent = connection.provider_label || connection.provider
-  $('payIdentityRef').textContent = `${connection.holder_name || 'Partner holder'} · ${connection.account_ref_masked || '—'} · accepted ${dt(connection.accepted_at)}`
-  const balance = me.wallet.balance_paise
+/* ------------------------------------------------------------------ */
+/* Mode UI                                                             */
+/* ------------------------------------------------------------------ */
+function showModePane() {
+  renderModeCards()
+  renderIdentityLine()
+  renderOfflineList()
+  selectMode(selectedMode)
+  show('modePane')
+}
+
+function renderIdentityLine() {
+  if (me) {
+    $('payerIdentityLabel').textContent = 'Using Amanat account: ' + (me.user?.business_name || me.user?.name || 'your account')
+    $('payerIdentityNote').textContent = 'Guest checkout is still available; the balance option uses sandbox credits.'
+    $('changeIdentity').textContent = 'Pay as guest'
+    $('changeIdentity').onclick = () => switchToGuest()
+  } else {
+    $('payerIdentityLabel').textContent = 'Pay as guest'
+    $('payerIdentityNote').textContent = 'No Amanat account needed to pay with your bank or Nadi phone.'
+    $('changeIdentity').textContent = 'Use Amanat account'
+    $('changeIdentity').onclick = () => switchToAccount()
+  }
+}
+
+function renderModeCards() {
+  $('modeCards').innerHTML = MODES.map((mode) => {
+    const offered = isModeOffered(mode.id)
+    const flag = offered ? '' : '<span class="pill bad flag">Not offered</span>'
+    return `<button class="mode-card ${selectedMode === mode.id ? 'on' : ''}" data-mode="${esc(mode.id)}" type="button">
+      <span class="logo">${esc(mode.logo)}</span>
+      <span><b>${esc(mode.label)}</b><span>${esc(mode.sub)}</span></span>
+      ${flag}
+    </button>`
+  }).join('')
+  document.querySelectorAll('[data-mode]').forEach((button) => {
+    button.onclick = () => selectMode(button.dataset.mode)
+  })
+}
+
+function selectMode(mode) {
+  selectedMode = mode
+  renderModeCards()
+  document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode))
+  $('modeError').classList.add('hidden')
+  $('modeUnavailable').classList.add('hidden')
+
+  if (!isModeOffered(mode)) {
+    $('modeUnavailable').classList.remove('hidden')
+    $('modeUnavailable').textContent = modeLabel(mode) + ' is not enabled on this link. Choose one of the offered modes above.'
+  }
+
+  $('payerFields').classList.toggle('hidden', mode === 'AMANAT_BALANCE')
+  $('spinFields').classList.toggle('hidden', mode !== 'SNSX_BANK')
+  $('payerFieldsTitle').textContent = usesNotes(mode) ? 'Nadi account' : 'Payer details'
+  $('notesBlock').classList.toggle('hidden', !usesNotes(mode))
+  $('qrBlock').classList.toggle('hidden', mode !== 'QR')
+  $('balanceBlock').classList.toggle('hidden', mode !== 'AMANAT_BALANCE')
+  $('statusApprovalNote').classList.add('hidden')
+
+  if (mode === 'QR') showQrPayload()
+  if (usesNotes(mode)) renderNotes()
+  if (mode === 'AMANAT_BALANCE') renderBalanceBlock()
+
+  const labels = {
+    SNSX_BANK: 'Open SNSX Bank approval flow',
+    NADI_PAY: 'Pay with Nadi notes',
+    QR: 'I have scanned — wait for approval',
+    AMANAT_BALANCE: 'Pay with sandbox balance',
+  }
+  $('startBtn').textContent = labels[mode] || 'Continue'
+  $('modeFootnote').textContent = mode === 'AMANAT_BALANCE'
+    ? 'Signed, idempotent and locally settled. No external app or bank API is contacted.'
+    : '0% Amanat platform fee on UPI · closed-loop sandbox, no real money. Approval happens in the app.'
+}
+
+function showQrPayload() {
+  const url = '/api/gateway/links/' + encodeURIComponent(slug) + '/qr.svg'
+  $('qrImage').src = url
+  $('qrImage').onerror = () => {
+    $('qrImage').classList.add('hidden')
+    $('qrFallback').classList.remove('hidden')
+  }
+  $('qrImage').onload = () => {
+    $('qrImage').classList.remove('hidden')
+    $('qrFallback').classList.add('hidden')
+  }
+  $('qrPayload').value = String(link?.qr_payload || '')
+}
+
+$('copyQr').onclick = async () => {
+  const value = $('qrPayload').value
+  if (!value) { toast('No QR payload was returned for this link'); return }
+  try { await navigator.clipboard.writeText(value); toast('QR payload copied') }
+  catch { toast('Copy is unavailable — select the payload manually') }
+}
+
+/* --------------------------- Nadi notes --------------------------- */
+function noteCatalog() {
+  const modeEntry = Array.isArray(link?.payment_modes)
+    ? link.payment_modes.find((entry) => MODE_ALIASES[String(pick(entry, 'mode', 'id', 'type', 'code') || '').toUpperCase()] === 'NADI_PAY')
+    : null
+  const candidates = [link?.notes, link?.note_codes, link?.available_notes, link?.note_denominations, modeEntry?.notes, modeEntry?.note_denominations]
+  const catalog = new Map()
+  for (const group of candidates) {
+    if (!Array.isArray(group)) continue
+    for (const item of group) {
+      if (item === null || item === undefined) continue
+      if (typeof item === 'string' || typeof item === 'number') {
+        const code = String(item)
+        const trailing = code.match(/(?:^|[^0-9])([0-9]{1,7})$/)
+        catalog.set(code, trailing ? Number(trailing[1]) * 100 : 0)
+        continue
+      }
+      const code = pick(item, 'id', 'code', 'note_id', 'noteId')
+      if (!code) continue
+      const amount = pick(item, 'amount_paise', 'value_paise', 'denomination_paise', 'amount', 'value')
+      catalog.set(String(code), Number(amount || 0) > 0 && String(amount).includes('.') ? Math.round(Number(amount) * 100) : Number(amount || 0))
+    }
+  }
+  return catalog
+}
+
+function addNoteEntry() {
+  const input = $('noteCode')
+  const code = input.value.trim()
+  if (!code) { toast('Enter a note ID or code'); return }
+  if (noteEntries.some((entry) => entry.code === code)) { toast('That note ID is already selected'); return }
+  let amountPaise = 0
+  const manual = Number($('noteValue').value)
+  if (Number.isFinite(manual) && manual > 0) amountPaise = Math.round(manual * 100)
+  if (!amountPaise) amountPaise = noteCatalog().get(code) || 0
+  noteEntries.push({ code, amountPaise })
+  input.value = ''
+  $('noteValue').value = ''
+  renderNotes()
+  input.focus()
+}
+
+$('addNote').onclick = addNoteEntry
+$('noteCode').onkeydown = (event) => {
+  if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addNoteEntry() }
+}
+
+function renderNotes() {
+  $('noteChips').innerHTML = noteEntries.length
+    ? noteEntries.map((entry, index) => `<span class="note-chip">${esc(entry.code)}${entry.amountPaise ? ' · ' + esc(inr(entry.amountPaise)) : ''}<button data-remove-note="${index}" type="button" aria-label="Remove ${esc(entry.code)}">×</button></span>`).join('')
+    : '<span class="tiny muted">No notes added yet.</span>'
+  document.querySelectorAll('[data-remove-note]').forEach((button) => {
+    button.onclick = () => { noteEntries.splice(Number(button.dataset.removeNote), 1); renderNotes() }
+  })
+  const total = noteEntries.reduce((sum, entry) => sum + Number(entry.amountPaise || 0), 0)
+  const due = Number(link?.amount_paise || 0)
+  const diff = total - due
+  $('noteCount').textContent = String(noteEntries.length)
+  $('noteTotal').textContent = inr(total)
+  $('noteDue').textContent = inr(due)
+  $('noteBalanceLabel').textContent = diff >= 0 ? 'Change to be returned' : 'Still needed'
+  $('noteBalance').textContent = inr(Math.abs(diff))
+  $('noteBalance').style.color = diff >= 0 ? 'var(--mint)' : 'var(--red)'
+}
+
+/* ------------------------- Amanat balance ------------------------- */
+function renderBalanceBlock() {
+  const balance = Number(me?.wallet?.balance_paise || 0)
+  const due = Number(link?.amount_paise || 0)
   $('walletBalance').textContent = inr(balance)
-  const after = balance - link.amount_paise
+  const after = balance - due
   $('walletAfter').textContent = after >= 0 ? inr(after) + ' left' : 'short by ' + inr(Math.abs(after))
   $('walletAfter').style.color = after >= 0 ? 'var(--mint)' : 'var(--red)'
+  const connection = (me?.connections || [])[0]
+  $('balanceConnection').textContent = connection
+    ? 'Paying from ' + (connection.provider_label || connection.provider) + ' · ' + (connection.account_ref_masked || '—') + ' · accepted ' + dt(connection.accepted_at)
+    : 'No accepted connection. Add one below to use balance payments, or choose another mode.'
   $('lowBalance').classList.toggle('hidden', after >= 0)
-  $('lowBalanceText').textContent = `This payment needs ${inr(link.amount_paise)} but your sandbox wallet has ${inr(balance)}. Add credits to continue.`
-  $('payError').classList.add('hidden')
-  $('payBtn').disabled = false
+  $('lowBalanceText').textContent = 'This payment needs ' + inr(due) + ' but your sandbox wallet has ' + inr(balance) + '.'
+  $('topupBtn').classList.toggle('hidden', !me)
 }
-
-$('changeIdentity').onclick = () => { show('identityPane'); prepareIdentityPane() }
 
 $('topupBtn').onclick = async () => {
   const button = $('topupBtn')
   button.disabled = true; button.textContent = 'Adding credits…'
   try {
-    await api('/api/gateway/topup', { method: 'POST', body: JSON.stringify({ amount_paise: 100_000 }) })
-    me = await api('/api/gateway/me')
-    renderPayPane()
+    await api('/api/gateway/topup', { method: 'POST', body: JSON.stringify({ amount_paise: 100_000 }) }, true)
+    me = await api('/api/gateway/me', {}, true)
+    renderBalanceBlock()
     toast('₹1,000 sandbox credits added')
   } catch (error) {
-    toast(error.message)
+    handleFailure(error, 'balance')
   } finally {
     button.disabled = false; button.textContent = 'Add ₹1,000 sandbox credits'
   }
 }
 
 /* ------------------------------------------------------------------ */
-/* Pay                                                                */
+/* Start a payment                                                     */
 /* ------------------------------------------------------------------ */
-$('payBtn').onclick = async () => {
+$('startBtn').onclick = async () => {
   if (busy) return
-  busy = true
-  const button = $('payBtn')
-  button.disabled = true
-  button.innerHTML = '<span class="spinner"></span> Processing sandbox payment…'
-  $('payError').classList.add('hidden')
+  if (!isModeOffered(selectedMode)) {
+    showModeError('Mode not available', modeLabel(selectedMode) + ' is not enabled for this link.', 'Choose another payment mode above.')
+    return
+  }
+  if (selectedMode === 'AMANAT_BALANCE') { await payWithBalance(); return }
 
-  const storageKey = 'amanat_idem_' + slug
-  let idempotencyKey = sessionStorage.getItem(storageKey)
-  if (!idempotencyKey) {
-    idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random())
-    sessionStorage.setItem(storageKey, idempotencyKey)
+  const phone = $('payerPhone').value.trim()
+  if (!phone) { $('payerPhone').focus(); toast('Enter the phone registered with your bank or Nadi account'); return }
+  const payerName = $('payerName').value.trim()
+
+  if (usesNotes(selectedMode)) {
+    if (Number(link.amount_paise || 0) % 10_000 !== 0) {
+      showModeError('Notes not supported for this amount', 'Nadi digital notes are issued in ₹100 denominations, so this amount cannot be settled with notes.', 'Use SNSX Bank netbanking for this payment.')
+      return
+    }
+    if (!noteEntries.length) {
+      showModeError('No notes selected', 'Add at least one unique note ID or code before paying.', 'Enter a note ID, then press Add or Enter.')
+      return
+    }
+    const total = noteEntries.reduce((sum, entry) => sum + Number(entry.amountPaise || 0), 0)
+    if (noteEntries.some((entry) => !entry.amountPaise) && total < Number(link.amount_paise || 0)) {
+      showModeError('Note value needed', 'One or more note codes have no known value, so the selected total cannot be verified.', 'Enter the ₹ value beside each note code, or use a code the merchant published with a value.')
+      return
+    }
+    if (total < Number(link.amount_paise || 0)) {
+      showModeError('Insufficient notes', 'Selected notes total ' + inr(total) + ' but this payment needs ' + inr(link.amount_paise) + '.', 'Add ' + inr(Number(link.amount_paise || 0) - total) + ' more in unique note IDs, or choose another mode. Overpayment is allowed and change will be returned.')
+      return
+    }
   }
 
+  const spin = selectedMode === 'SNSX_BANK' ? $('spinInput').value.trim() : ''
+  if (selectedMode === 'SNSX_BANK' && !/^[0-9]{4,8}$/.test(spin)) {
+    $('spinInput').focus(); toast('Enter your 4–8 digit start-up sPIN')
+    return
+  }
+  const idempotencyKey = uid()
+  const body = {
+    slug,
+    mode: selectedMode,
+    phone,
+    /* Both spellings are sent so the public contract and the server's
+       internal snake_case parser resolve to the same value. */
+    ...(payerName ? { payerName, payer_name: payerName } : {}),
+    idempotencyKey,
+    idempotency_key: idempotencyKey,
+  }
+  if (usesNotes(selectedMode)) {
+    const noteIds = noteEntries.map((entry) => entry.code.trim().toUpperCase())
+    body.noteIds = noteIds
+    body.note_ids = noteIds
+  }
+  if (spin) body.spin = spin
+  /* Never persist or display the sPIN after composing the request. */
+  $('spinInput').value = ''
+  activeIdempotencyKey = body.idempotencyKey
+  await createIntent(body)
+}
+
+function showModeError(title, message, next) {
+  const box = $('modeError')
+  box.classList.remove('hidden')
+  box.textContent = title + ': ' + message + ' ' + next
+}
+
+async function createIntent(body) {
+  busy = true
+  const button = $('startBtn')
+  const original = button.textContent
+  button.disabled = true; button.innerHTML = '<span class="spinner"></span> Starting payment…'
+  $('modeError').classList.add('hidden')
   try {
-    const result = await api('/api/gateway/pay', {
-      method: 'POST',
-      body: JSON.stringify({ slug, idempotency_key: idempotencyKey, connection_id: selectedConnectionId || undefined }),
-      headers: { 'idempotency-key': idempotencyKey },
-    })
-    completed = true
-    sessionStorage.removeItem(storageKey)
-    renderSuccess(result)
+    const result = await api('/api/gateway/checkout/intents', { method: 'POST', body: JSON.stringify(body) })
+    const intent = {
+      intentId: pick(result, 'intentId', 'intent_id', 'id'),
+      pollingToken: pick(result, 'pollingToken', 'polling_token', 'token'),
+      state: pick(result, 'state', 'status') || 'PENDING_APPROVAL',
+      mode: body.mode,
+      amountPaise: pick(result, 'amountPaise', 'amount_paise') ?? link?.amount_paise,
+      merchantName: pick(result, 'merchantName', 'merchant_name') || link?.merchant_business || link?.merchant_name,
+      startedAt: Date.now(),
+      noteIds: body.noteIds || [],
+      phone: body.phone,
+      idempotencyKey: body.idempotencyKey,
+    }
+    showPendingIntent(intent)
   } catch (error) {
-    $('payError').classList.remove('hidden')
-    $('payError').textContent = error.message
-    if (error.code === 'INSUFFICIENT_FUNDS') {
-      me = await api('/api/gateway/me').catch(() => me)
-      renderPayPane()
+    if (usesNotes(body.mode) && error.code === 'NETWORK_ERROR') {
+      const record = {
+        id: uid(), slug, mode: body.mode, phone: body.phone, payerName: body.payerName || '',
+        noteIds: body.noteIds || [], amountPaise: link.amount_paise,
+        merchantName: link?.merchant_business || link?.merchant_name || 'merchant',
+        idempotencyKey: body.idempotencyKey, createdAt: Date.now(),
+      }
+      queueOffline(record)
+      showPendingIntent({ offline: true, state: 'PENDING_SYNC', mode: record.mode, amountPaise: record.amountPaise, startedAt: record.createdAt, noteIds: record.noteIds, offlineId: record.id })
+      toast('Saved on this device — it will sync when you are back online')
+    } else {
+      handleFailure(error, body.mode)
     }
-    if (error.code === 'NO_IDENTITY' || error.code === 'CONNECTION_NOT_FOUND') {
-      show('identityPane'); prepareIdentityPane()
-    }
-    if (error.code === 'SETTLEMENT_CONNECTION_INACTIVE' || error.code === 'LINK_REQUIRES_PARTNER_SETTLEMENT') {
-      show('fatalPane')
-      $('fatalMessage').textContent = error.message
-    }
-    if (error.code === 'LINK_CLOSED' || error.code === 'LINK_EXPIRED') {
-      show('fatalPane')
-      $('fatalMessage').textContent = error.message
-    }
+  } finally {
     button.disabled = false
-    button.innerHTML = 'Pay ' + inr(link.amount_paise) + ' securely'
+    button.textContent = original
     busy = false
   }
 }
 
-function renderSuccess(result) {
-  show('successPane')
-  const payment = result.payment
-  $('successPaid').textContent = 'Paid to ' + (link.merchant_business || link.merchant_name)
-  $('successAmount').textContent = inr(payment.amount_paise)
-  $('receiptState').textContent = payment.state
-  $('rId').textContent = result.receipt_id
-  $('rRail').textContent = payment.rail_ref
-  $('rProvider').textContent = payment.provider === 'SNSX_BANK' ? 'SNSX Bank' : 'Nadi Pay'
-  $('rFee').textContent = inr(payment.platform_fee_paise)
-  $('rTime').textContent = dt(payment.settled_at || payment.created_at)
-  $('verifyLink').href = '/api/gateway/payments/' + encodeURIComponent(result.receipt_id) + '/verify'
-
-  const verifyTarget = $('verifyState')
-  api('/api/gateway/payments/' + encodeURIComponent(result.receipt_id) + '/verify')
-    .then((check) => {
-      verifyTarget.innerHTML = check.ok
-        ? '<span>✓</span> Signature verified by the public receipt endpoint'
-        : '<span>⚠</span> Signature check failed'
-      verifyTarget.style.color = check.ok ? 'var(--mint)' : 'var(--red)'
+async function payWithBalance() {
+  if (!checkoutToken || !me) { switchToAccount(); toast('Sign in to use sandbox balance'); return }
+  if (!(me.connections || []).length) {
+    show('identityPane')
+    prepareIdentityPane()
+    $('identityError').classList.remove('hidden')
+    $('identityError').textContent = 'No accepted connection: balance payments need an accepted SNSX Bank / Nadi Pay connection approved in the app. Request one here, approve it in the app, then return — or choose a guest payment mode.'
+    return
+  }
+  busy = true
+  const button = $('startBtn')
+  const original = button.textContent
+  button.disabled = true; button.innerHTML = '<span class="spinner"></span> Paying…'
+  $('modeError').classList.add('hidden')
+  const storageKey = 'amanat_checkout_idem_' + slug
+  let key = sessionStorage.getItem(storageKey)
+  if (!key) { key = uid(); sessionStorage.setItem(storageKey, key) }
+  try {
+    const result = await api('/api/gateway/pay', {
+      method: 'POST',
+      body: JSON.stringify({ slug, idempotency_key: key, connection_id: selectedConnectionId || me.connections[0].id }),
+      headers: { 'idempotency-key': key },
+    }, true)
+    sessionStorage.removeItem(storageKey)
+    const payment = result.payment || {}
+    renderSuccess({
+      receiptRef: result.receipt_id || payment.id,
+      railRef: payment.rail_ref,
+      provider: payment.provider === 'SNSX_BANK' ? 'SNSX Bank' : 'Nadi Pay',
+      amountPaise: payment.amount_paise ?? link.amount_paise,
+      feePaise: payment.platform_fee_paise || 0,
+      state: payment.state || 'SETTLED',
+      settledAt: payment.settled_at || payment.created_at,
+      verificationPath: result.verification_path || '/api/gateway/payments/' + encodeURIComponent(result.receipt_id || payment.id || '') + '/verify',
+      changeNoteIds: [],
+      mode: 'AMANAT_BALANCE',
+      legacy: true,
     })
-    .catch(() => {
-      verifyTarget.innerHTML = '<span>⚠</span> Could not reach the verification endpoint'
-      verifyTarget.style.color = 'var(--gold)'
-    })
-
-  $('copyReceipt').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(result.receipt_id)
-      toast('Receipt ID copied')
-    } catch {
-      toast(result.receipt_id)
+  } catch (error) {
+    handleFailure(error, 'balance')
+    if (['INSUFFICIENT_FUNDS'].includes(error.code)) {
+      try { me = await api('/api/gateway/me', {}, true); renderBalanceBlock() } catch {}
     }
+    if (['NO_IDENTITY', 'CONNECTION_NOT_FOUND', 'IDENTITY_REQUIRED'].includes(error.code)) {
+      show('identityPane'); prepareIdentityPane()
+      const info = explain(error)
+      $('identityError').classList.remove('hidden')
+      $('identityError').textContent = info.title + ': ' + info.message + ' ' + info.next
+    }
+  } finally {
+    button.disabled = false
+    button.textContent = original
+    busy = false
   }
 }
 
 /* ------------------------------------------------------------------ */
-/* Boot                                                               */
+/* Clear, actionable failures                                          */
 /* ------------------------------------------------------------------ */
+function explain(error) {
+  const code = String(error?.code || '')
+  const message = String(error?.message || 'The service did not provide a reason.')
+  if (['SELF_PAYMENT', 'OWN_LINK'].includes(code) || /cannot pay (their|your) own link|merchant phone that owns this link/i.test(message)) {
+    return { fatal: true, title: 'This is your own payment link', message: 'The phone you entered owns this link, so the link owner cannot pay it. No payment was started.', next: 'Use the SNSX Bank / Nadi phone of the paying person, or go to your dashboard and create a link for them.' }
+  }
+  if (code === 'CUSTOMER_MISMATCH' || /bound to a specific customer/i.test(message)) {
+    return { fatal: true, title: 'This link is for a specific customer', message: message, next: 'Use the phone registered for that customer, or ask the merchant for a new link.' }
+  }
+  if (code === 'LINK_CLOSED' || /link is closed/i.test(message)) {
+    return { fatal: true, title: 'This link is closed', message: 'The merchant closed this link before the payment completed.', next: 'Ask the merchant for a new link. Existing receipts remain valid.' }
+  }
+  if (code === 'LINK_EXPIRED' || /link expired/i.test(message)) {
+    return { fatal: true, title: 'This link has expired', message: 'The expiry time passed before the payment completed.', next: 'Ask the merchant to generate a fresh link.' }
+  }
+  if (code === 'NOT_FOUND' && error?.status === 404) {
+    return { fatal: true, title: 'Payment link not found', message: 'This link no longer exists at the server.', next: 'Check the URL from the merchant or ask for a new link.' }
+  }
+  if (code === 'RAILS_DISABLED' || /kill switch/i.test(message)) {
+    return { fatal: true, title: 'Payments are paused', message: 'An operator disabled new payments. ' + message, next: 'Try again later. Completed receipts are unaffected.' }
+  }
+  if (/nadi|partner service|upstream/i.test(message) || ['NADI_UNAVAILABLE', 'NADI_OFFLINE', 'PARTNER_UNAVAILABLE', 'SERVICE_UNAVAILABLE'].includes(code)) {
+    return { fatal: false, title: 'Nadi is temporarily unavailable', message: message + ' No approval flow was started and no money moved.', next: 'Try again shortly. You can also use QR or the Amanat balance sandbox option.' }
+  }
+  if (/insufficient note|note value|notes do not cover|note id/i.test(message) || ['INSUFFICIENT_NOTES', 'NOTES_INSUFFICIENT', 'NOTE_VALUE', 'NOTE_IDS_REQUIRED', 'NOTES_AMOUNT_UNSUPPORTED'].includes(code)) {
+    return { fatal: false, title: 'Notes cannot complete this payment', message: message, next: 'Add more unique note IDs or use SNSX Bank netbanking for amounts that are not whole ₹100 steps.' }
+  }
+  if (['SPIN_REQUIRED', 'SPIN_INVALID'].includes(code)) {
+    return { fatal: false, title: 'Start-up sPIN was not accepted', message: message, next: 'Re-enter your 4–8 digit sPIN. Your banking PIN is still entered only in the SNSX Bank app.' }
+  }
+  if (code === 'NO_IDENTITY' || code === 'CONNECTION_NOT_FOUND' || code === 'IDENTITY_REQUIRED') {
+    return { fatal: false, title: 'An accepted connection is required', message: message, next: 'Request the matching account and approve it in the SNSX Bank or Nadi Pay app, or choose a guest payment mode.' }
+  }
+  if (code === 'SETTLEMENT_CONNECTION_INACTIVE' || code === 'LINK_REQUIRES_PARTNER_SETTLEMENT') {
+    return { fatal: true, title: 'Merchant settlement is not available', message: message, next: 'Ask the merchant to reconnect their settlement account and create a new link.' }
+  }
+  if (code === 'INSUFFICIENT_FUNDS') {
+    return { fatal: false, title: 'Sandbox balance is too low', message: message, next: 'Add sandbox credits or choose a guest payment mode.' }
+  }
+  if (code === 'NETWORK_ERROR') {
+    return { fatal: false, title: 'Connection lost', message: 'The payment request could not reach the server. No money moved.', next: 'Reconnect and try again. Nadi note entries can be saved for later sync.' }
+  }
+  return { fatal: false, title: 'Payment could not be started', message: message, next: 'Nothing was charged. Try again or choose another payment mode.' }
+}
+
+function handleFailure(error, context) {
+  const info = explain(error)
+  if (info.fatal) { fatal(info.title, info.message, info.next); return }
+  if (context === 'auth') { toast(info.message); return }
+  if (context === 'status') {
+    const box = $('statusError')
+    box.classList.remove('hidden')
+    box.textContent = info.title + ': ' + info.message + ' ' + info.next
+    return
+  }
+  showModeError(info.title, info.message, info.next)
+}
+
+/* ------------------------------------------------------------------ */
+/* Intent status and polling                                           */
+/* ------------------------------------------------------------------ */
+function showPendingIntent(intent) {
+  activeIntent = intent
+  $('statusError').classList.add('hidden')
+  renderStatus()
+  show('statusPane')
+  if (!intent.offline && !isTerminal(intent.state)) startPolling()
+}
+
+function renderStatus() {
+  const intent = activeIntent
+  if (!intent) return
+  const state = String(intent.state || 'PENDING_APPROVAL')
+  const terminal = isTerminal(state)
+  $('statusTitle').textContent = intent.offline ? 'Receipt saved on this device' : terminal ? 'Request finished' : 'Payment in progress'
+  $('statusStep').textContent = intent.offline ? 'Waiting to sync' : terminal ? 'Done' : 'Waiting'
+  $('statusPill').textContent = state
+  $('statusPill').className = 'pill ' + (state === 'PAID' || state === 'SETTLED' ? 'ok' : terminal ? 'bad' : 'wait')
+  $('statusRef').textContent = intent.offline ? short(intent.offlineId, 26) : short(intent.intentId, 26)
+  $('statusMode').textContent = modeLabel(intent.mode)
+  $('statusAmount').textContent = inr(intent.amountPaise ?? link?.amount_paise)
+
+  const reason = String(intent.reason || '')
+  if (intent.offline) {
+    $('statusSub').textContent = 'Your note IDs are stored locally as a pending receipt. Nothing has been charged yet.'
+    $('statusMain').textContent = 'Waiting for a connection. This receipt syncs automatically when you are back online.'
+    $('statusApprovalNote').textContent = 'No sPIN or token is saved. Open this page again or press Sync now to send the request with the same idempotency key.'
+  } else if (state === 'PENDING_APPROVAL') {
+    $('statusSub').textContent = 'The request is open. Do not close this page if you need the live status.'
+    $('statusMain').innerHTML = '<span class="spinner mint"></span> Waiting for confirmation…'
+    $('statusApprovalNote').textContent = intent.mode === 'NADI_PAY'
+      ? 'Confirm the note transfer in the Nadi app. Returning change note IDs is handled by Nadi; this page does not approve anything.'
+      : intent.mode === 'QR'
+        ? 'Scan the QR in the Nadi app and confirm the note transfer there. Change note IDs are returned by Nadi; this page does not approve anything.'
+        : 'Approve in the SNSX Bank app. Your banking PIN is entered only there — never on this website.'
+  } else if (state === 'PAID' || state === 'SETTLED') {
+    $('statusSub').textContent = 'Approval received. Preparing your receipt…'
+    $('statusMain').textContent = 'Payment confirmed.'
+    $('statusApprovalNote').textContent = 'A signed receipt is available below.'
+  } else {
+    $('statusSub').textContent = 'This request is no longer active.'
+    $('statusMain').textContent = reason || state + '. No further approval is possible.'
+    $('statusApprovalNote').textContent = 'Start a new payment if you still want to pay.'
+  }
+  $('statusApprovalNote').classList.remove('hidden')
+  $('statusCancel').classList.toggle('hidden', !!intent.offline || terminal)
+  $('statusRefresh').classList.toggle('hidden', !!intent.offline || terminal)
+  $('statusSync').classList.toggle('hidden', !intent.offline)
+  $('statusBack').classList.toggle('hidden', !terminal)
+  startTimer()
+}
+
+function isTerminal(state) {
+  return ['PAID', 'SETTLED', 'FAILED', 'CANCELLED', 'EXPIRED'].includes(String(state || '').toUpperCase())
+}
+
+function startTimer() {
+  if (pollTick) clearInterval(pollTick)
+  const started = Number(activeIntent?.startedAt || Date.now())
+  const render = () => {
+    const seconds = Math.max(0, Math.floor((Date.now() - started) / 1000))
+    $('statusTimer').textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
+  }
+  render()
+  pollTick = setInterval(render, 1000)
+}
+
+function startPolling() {
+  stopPolling()
+  if (!activeIntent || activeIntent.offline || isTerminal(activeIntent.state)) return
+  pollTimer = setInterval(pollIntent, 2500)
+  pollIntent()
+}
+
+async function pollIntent() {
+  const intent = activeIntent
+  if (!intent || intent.offline || polling || isTerminal(intent.state)) return
+  polling = true
+  try {
+    const params = new URLSearchParams({ token: String(intent.pollingToken || '') })
+    const data = await api('/api/gateway/checkout/intents/' + encodeURIComponent(intent.intentId) + '?' + params.toString())
+    const nextState = String(pick(data, 'state', 'status') || intent.state)
+    activeIntent = {
+      ...intent,
+      ...data,
+      state: nextState,
+      reason: pick(data, 'reason', 'message'),
+      receiptRef: pick(data, 'receiptRef', 'receipt_ref', 'receiptId', 'receipt_id'),
+      paidAt: pick(data, 'paidAt', 'paid_at'),
+      changeNoteIds: pick(data, 'changeNoteIds', 'change_note_ids', 'change_notes') || [],
+    }
+    $('statusError').classList.add('hidden')
+    if (nextState === 'PAID' || nextState === 'SETTLED') {
+      stopPolling()
+      renderSuccessFromIntent()
+      return
+    }
+    if (isTerminal(nextState)) stopPolling()
+    renderStatus()
+  } catch (error) {
+    if (error.code === 'NETWORK_ERROR') {
+      const box = $('statusError')
+      box.classList.remove('hidden')
+      box.textContent = 'Connection interrupted. Retrying automatically — your request remains active.'
+    } else if (error.status === 401 || error.status === 403 || error.status === 404) {
+      stopPolling()
+      const info = explain(error)
+      fatal(info.title, info.message, info.next)
+    } else {
+      const box = $('statusError')
+      box.classList.remove('hidden')
+      box.textContent = explain(error).message + ' The request is still active; press Refresh status to try again.'
+    }
+  } finally {
+    polling = false
+  }
+}
+
+$('statusRefresh').onclick = pollIntent
+$('statusBack').onclick = () => showModePane()
+
+$('statusCancel').onclick = async () => {
+  const intent = activeIntent
+  if (!intent || intent.offline || busy || isTerminal(intent.state)) return
+  busy = true
+  const button = $('statusCancel')
+  button.disabled = true
+  try {
+    await api('/api/gateway/checkout/intents/' + encodeURIComponent(intent.intentId) + '/cancel', {
+      method: 'POST', body: JSON.stringify({ token: intent.pollingToken }),
+    })
+    stopPolling()
+    activeIntent = { ...intent, state: 'CANCELLED', reason: 'You cancelled this payment request.' }
+    renderStatus()
+    toast('Request cancelled — no payment was made')
+  } catch (error) {
+    handleFailure(error, 'status')
+  } finally {
+    button.disabled = false
+    busy = false
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Offline Nadi note receipts                                          */
+/* ------------------------------------------------------------------ */
+function readOffline() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(OFFLINE_KEY) || '[]')
+    return Array.isArray(rows) ? rows : []
+  } catch { return [] }
+}
+function writeOffline(rows) {
+  try { localStorage.setItem(OFFLINE_KEY, JSON.stringify(rows.slice(0, 20))) } catch {}
+  renderOfflineList()
+}
+function queueOffline(record) { writeOffline([...readOffline(), record]) }
+
+function renderOfflineList() {
+  const rows = readOffline()
+  const section = $('offlineSection')
+  if (!section) return
+  section.classList.toggle('hidden', !rows.length)
+  $('syncAll').classList.toggle('hidden', !rows.length || !navigator.onLine)
+  $('offlineList').innerHTML = rows.map((row) => `<div class="offline-row">
+    <span><b>${esc(modeLabel(row.mode))}</b> · ${esc(short(row.receiptRef || row.id, 18))} · ${esc(inr(row.amountPaise))} · ${esc(row.noteIds?.length || 0)} notes · saved ${esc(dt(row.createdAt))}</span>
+    <span class="acts">
+      <button class="btn soft sm" data-sync-offline="${esc(row.id)}" type="button">Sync</button>
+      <button class="btn ghost sm" data-drop-offline="${esc(row.id)}" type="button">Discard</button>
+    </span>
+  </div>`).join('')
+  document.querySelectorAll('[data-sync-offline]').forEach((button) => {
+    button.onclick = () => syncOfflineRecord(button.dataset.syncOffline)
+  })
+  document.querySelectorAll('[data-drop-offline]').forEach((button) => {
+    button.onclick = () => {
+      writeOffline(readOffline().filter((row) => row.id !== button.dataset.dropOffline))
+      if (activeIntent?.offlineId === button.dataset.dropOffline) showModePane()
+      toast('Pending receipt discarded')
+    }
+  })
+}
+
+async function syncOfflineRecord(id) {
+  const row = readOffline().find((item) => item.id === id)
+  if (!row) return
+  if (!navigator.onLine) { toast('Still offline — try again when connected'); return }
+  try {
+    const result = await api('/api/gateway/checkout/intents', {
+      method: 'POST',
+      body: JSON.stringify({
+        slug: row.slug, mode: row.mode, phone: row.phone,
+        ...(row.payerName ? { payerName: row.payerName, payer_name: row.payerName } : {}),
+        noteIds: row.noteIds || [], note_ids: row.noteIds || [],
+        idempotencyKey: row.idempotencyKey, idempotency_key: row.idempotencyKey,
+      }),
+    })
+    writeOffline(readOffline().filter((item) => item.id !== id))
+    showPendingIntent({
+      intentId: pick(result, 'intentId', 'intent_id', 'id'),
+      pollingToken: pick(result, 'pollingToken', 'polling_token', 'token'),
+      state: pick(result, 'state', 'status') || 'PENDING_APPROVAL',
+      mode: row.mode, amountPaise: row.amountPaise, startedAt: Date.now(), noteIds: row.noteIds || [],
+    })
+    toast('Pending receipt synced')
+  } catch (error) {
+    const info = explain(error)
+    toast(info.fatal ? info.title : info.message)
+  }
+}
+
+$('syncAll').onclick = async () => {
+  for (const row of readOffline()) await syncOfflineRecord(row.id)
+}
+window.addEventListener('online', () => {
+  renderOfflineList()
+  const rows = readOffline()
+  if (rows.length) toast('Back online — pending receipts can be synced')
+})
+setInterval(() => {
+  if (navigator.onLine && readOffline().length && !busy) {
+    const row = readOffline()[0]
+    syncOfflineRecord(row.id)
+  }
+}, 30000)
+
+/* ------------------------------------------------------------------ */
+/* Success                                                             */
+/* ------------------------------------------------------------------ */
+function renderSuccessFromIntent() {
+  const intent = activeIntent || {}
+  renderSuccess({
+    receiptRef: intent.receiptRef || intent.paymentId || intent.intentId,
+    railRef: pick(intent, 'railRef', 'rail_ref', 'approvalRef', 'approval_ref', 'paymentRef'),
+    provider: modeLabel(intent.mode),
+    amountPaise: intent.amountPaise ?? link?.amount_paise,
+    feePaise: pick(intent, 'platformFeePaise', 'platform_fee_paise') || 0,
+    state: intent.state,
+    settledAt: intent.paidAt || pick(intent, 'settledAt', 'settled_at'),
+    verificationPath: pick(intent, 'verificationPath', 'verification_path', 'verificationUrl', 'verification_url'),
+    changeNoteIds: intent.changeNoteIds || [],
+    mode: intent.mode,
+  })
+}
+
+function renderSuccess(data) {
+  stopPolling()
+  show('successPane')
+  const receiptRef = String(data.receiptRef || data.receipt_id || '—')
+  $('successTitle').textContent = 'Payment successful'
+  $('successPaid').textContent = 'Paid to ' + (data.merchantName || link?.merchant_business || link?.merchant_name || 'merchant')
+  $('successAmount').textContent = inr(data.amountPaise ?? link?.amount_paise)
+  $('receiptState').textContent = String(data.state || 'PAID')
+  $('rId').textContent = receiptRef
+  $('rRail').textContent = data.railRef ? String(data.railRef) : 'See receipt'
+  $('rProvider').textContent = String(data.provider || modeLabel(data.mode || 'SNSX_BANK'))
+  $('rFee').textContent = inr(data.feePaise || 0)
+  $('rTime').textContent = dt(data.settledAt)
+
+  const changes = Array.isArray(data.changeNoteIds) ? data.changeNoteIds : []
+  $('changeNoteLine').classList.toggle('hidden', !changes.length)
+  $('rChange').textContent = changes.map((id) => String(id)).join(', ')
+  $('successNotice').textContent = changes.length
+    ? 'Returned change note IDs are shown above. No real money moved.'
+    : 'Receipts can be checked at the public verification endpoint. No real money moved.'
+
+  const suppliedVerify = String(data.verificationPath || '')
+  const verifyPath = suppliedVerify.startsWith('/') && !suppliedVerify.startsWith('//')
+    ? suppliedVerify
+    : (receiptRef !== '—' ? '/api/gateway/payments/' + encodeURIComponent(receiptRef) + '/verify' : '')
+  const verifyLink = $('verifyLink')
+  verifyLink.href = verifyPath || '#'
+  verifyLink.classList.toggle('hidden', !verifyPath)
+  const verifyTarget = $('verifyState')
+  if (verifyPath) {
+    verifyTarget.innerHTML = '<span class="spinner mint"></span> Checking receipt…'
+    api(verifyPath).then((check) => {
+      verifyTarget.textContent = check?.ok === false ? '⚠ Signature check failed' : '✓ Signature verified by the public receipt endpoint'
+      verifyTarget.style.color = check?.ok === false ? 'var(--red)' : 'var(--mint)'
+    }).catch(() => {
+      verifyTarget.textContent = '⚠ Verification endpoint unavailable — keep your receipt ID'
+      verifyTarget.style.color = 'var(--gold)'
+    })
+  } else {
+    verifyTarget.textContent = 'Receipt ID available — verification path not supplied'
+    verifyTarget.style.color = 'var(--gold)'
+  }
+
+  $('copyReceipt').onclick = async () => {
+    try { await navigator.clipboard.writeText(receiptRef); toast('Receipt ID copied') }
+    catch { toast(receiptRef) }
+  }
+  $('successDashboard').onclick = goToMyDashboard
+}
+
+/* ------------------------------------------------------------------ */
+/* Boot                                                                */
+/* ------------------------------------------------------------------ */
+$('topDashboard').onclick = goToMyDashboard
+$('fatalDashboard').onclick = goToMyDashboard
+$('fatalRetry').onclick = () => { if (link) { show('loadingPane'); loadLink() } }
+
 if (!slug) {
-  show('fatalPane')
-  $('fatalMessage').textContent = 'No payment link was provided.'
+  fatal('No payment link was provided', 'The checkout URL is missing its link slug.', 'Open the full checkout URL sent by the merchant and try again.')
 } else {
   detectIntegration().then(loadLink)
 }

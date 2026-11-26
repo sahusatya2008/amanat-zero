@@ -129,6 +129,7 @@
       <button data-view="requests">◌ Requests</button>
       <div class="grp">Money</div>
       <button data-view="payments">▤ Payments</button>
+      <button data-view="checkout-intents">⌁ Checkout intents</button>
       <button data-view="settlements">◎ Settlements</button>
       <button data-view="payouts">⇩ Payouts</button>
       <div class="grp">Catalogue</div>
@@ -256,6 +257,7 @@ const TITLES = {
   connections: ['Connections', 'Accepted app-approved links only'],
   requests: ['Connection requests', 'Pending, accepted, rejected and cancelled'],
   payments: ['Payments', 'Every payment with payer and merchant connection attribution'],
+  'checkout-intents': ['Checkout intents', 'Guest-capable approval requests, note usage, sync and offline status'],
   settlements: ['Settlements', 'Connected-account settlement records'],
   payouts: ['Payouts', 'Payouts routed only to accepted connections'],
   links: ['Payment links', 'Settlement account snapshots per link'],
@@ -311,6 +313,7 @@ function render() {
   else if (state.view === 'connections') root.innerHTML = viewConnections()
   else if (state.view === 'requests') root.innerHTML = viewRequests()
   else if (state.view === 'payments') root.innerHTML = viewPayments()
+  else if (state.view === 'checkout-intents') root.innerHTML = viewCheckoutIntents()
   else if (state.view === 'settlements') root.innerHTML = viewSettlements()
   else if (state.view === 'payouts') root.innerHTML = viewPayouts()
   else if (state.view === 'links') root.innerHTML = viewLinks()
@@ -375,6 +378,26 @@ function viewOverview() {
         <p class="sub nadi-app-only-block">The SNSX Bank / Nadi Pay Android apps are the only place a connection request can be accepted or rejected. Nadi Admin is the source of truth for accounts. The operator console can cancel, disconnect or archive, but cannot forge acceptance.</p>
         <a class="btn ghost sm" href="/partner" target="_blank" data-partner-web>Open partner app ↗</a>
       </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="row between">
+        <div><h2 style="margin:0">Guest checkout &amp; offline sync</h2>
+          <p class="sub">Intent, note and sync status at a glance. No tokens or sPINs are shown here.</p></div>
+        <span class="pill info">Sandbox only</span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <span class="pill ${Number(o.checkout_intents_pending) > 0 ? 'wait' : 'ok'}">Pending intents: ${esc(o.checkout_intents_pending ?? 'not reported')}</span>
+        <span class="pill ${Number(o.offline_notes_pending) > 0 ? 'wait' : 'ok'}">Offline notes awaiting sync: ${esc(o.offline_notes_pending ?? 'not reported')}</span>
+        <span class="pill">Modes: ${esc(o.checkout_modes || 'SNSX Bank · Nadi Pay · QR · Amanat balance')}</span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn ghost sm" data-go="checkout-intents">Checkout intents →</button>
+        <button class="btn ghost sm" data-go="payments">Payments →</button>
+        <button class="btn ghost sm" data-go="links">Payment links →</button>
+        <button class="btn ghost sm" data-go="activity">Audit activity →</button>
+        <button class="btn ghost sm" data-go="events">App events →</button>
+      </div>
+      <p class="tiny muted" style="margin-top:8px">Counters appear when the operator overview reports them; otherwise use the linked views. This console never displays polling tokens, sPINs or merchant session keys.</p>
     </div>`
 }
 
@@ -619,6 +642,27 @@ function viewPayments() {
         <td class="mono">${esc(short(r.payer_id, 16))}</td><td class="mono">${esc(short(r.payer_connection_id || '—', 16))}</td>
         <td class="mono">${esc(short(r.merchant_connection_id || '—', 16))}</td><td class="muted">${when(r.created_at)}</td>
       </tr>`).join('') : '<tr><td colspan="8"><div class="empty">No payments</div></td></tr>'}</tbody>
+    </table></div>
+  </div>`
+}
+
+function viewCheckoutIntents() {
+  const rows = state.rows['checkout-intents'] || []
+  return `<div class="card">
+    <div class="row between"><h2 style="margin:0">Checkout intents</h2><span class="pill">${rows.length} rows</span></div>
+    <p class="sub">Read-only tracking for guest and signed-in checkout. Polling tokens, sPINs and full phone numbers are never shown.</p>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Intent</th><th>Slug</th><th>Mode</th><th>State</th><th>Amount</th><th>Payer</th><th>Receipt</th><th>Change notes</th><th>Created</th><th>Updated</th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td class="mono">${esc(short(r.intentRef || r.intent_ref, 20))}</td>
+        <td class="mono">${esc(r.slug || '—')}</td>
+        <td>${esc(r.mode || '—')}</td><td>${statusPill(r.state)}</td>
+        <td><b>${money(r.amountPaise)}</b></td>
+        <td>${esc(r.payerName || 'Guest payer')}<div class="tiny muted mono">${esc(r.payerPhone || '—')}</div></td>
+        <td class="mono">${esc(short(r.receiptRef || r.paymentId || '—', 20))}</td>
+        <td class="tiny">${esc((r.changeNoteIds || []).join(', ') || '—')}</td>
+        <td class="muted">${when(r.createdAt)}</td><td class="muted">${when(r.updatedAt)}</td>
+      </tr>`).join('') : '<tr><td colspan="10"><div class="empty">No checkout intents yet</div></td></tr>'}</tbody>
     </table></div>
   </div>`
 }

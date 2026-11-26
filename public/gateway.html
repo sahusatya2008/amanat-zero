@@ -1037,10 +1037,22 @@ function bindLinks() {
         photo: photoData,
         conditions,
       }) })
-      $('createdLink').innerHTML = `<div class="divider"></div><div class="ok">Link created</div>
-        <pre>${esc(location.origin + '/pay/' + link.slug)}</pre>
-        <a class="btn soft sm" href="/pay/${esc(link.slug)}" target="_blank">Open checkout</a>`
-      toast('Payment link created'); await reload()
+      toast('Payment link created')
+      await reload()
+      const box = $('createdLink')
+      if (box) {
+        const checkoutUrl = location.origin + '/pay/' + link.slug
+        const qrUrl = location.origin + '/api/gateway/links/' + link.slug + '/qr.svg'
+        box.innerHTML = `<div class="divider"></div><div class="ok">Link created</div>
+          <pre>${esc(checkoutUrl)}</pre>
+          <div class="row">
+            <a class="btn soft sm" href="/pay/${esc(link.slug)}" target="_blank" rel="noopener">Open checkout</a>
+            <button class="btn ghost sm" data-copy="${esc(checkoutUrl)}">Copy link</button>
+            <button class="btn ghost sm" data-copy="${esc(qrUrl)}">Copy QR URL</button>
+          </div>
+          <p class="sub" style="margin-top:8px">Guests can pay with their SNSX Bank / Nadi phone. No Amanat account or dashboard token is needed at checkout.</p>`
+        box.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copyText(b.dataset.copy))
+      }
     } catch (e) { toast(e.message, 'error') }
   }
 }
