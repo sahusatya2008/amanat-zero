@@ -277,7 +277,7 @@ function settleIntent(row: any, remote: any) {
       mode: row.mode,
       rail_ref: railRef,
       receipt_ref: receiptRef,
-      change_note_ids: row.change_note_ids_json ? JSON.parse(row.change_note_ids_json) : [],
+      change_note_ids: changeJson ? JSON.parse(changeJson) : [],
       settlement_id: settlementId,
     })
     queueEvent(

@@ -16,6 +16,7 @@ import {
   verifyPayment,
 } from '../src/gateway.ts'
 import { createServer as createAmanatServer } from '../src/app.ts'
+import { many } from '../src/db.ts'
 
 function phone() {
   return '+91' + Array.from({ length: 10 }, () => randomInt(0, 10)).join('')
@@ -161,6 +162,12 @@ test('QR intent is bound to a live payload and can be settled by app notes', asy
     const settled = await refreshCheckoutIntent(intent.intentId, intent.pollingToken)
     assert.equal(settled.state, 'SETTLED')
     assert.deepEqual(settled.changeNoteIds, ['NADI100CHANGE'])
+    const settledEvent = many<{ payload_json: string }>(
+      "SELECT payload_json FROM gateway_events WHERE event_type = 'PAYMENT_SETTLED'",
+    )
+      .map((row) => JSON.parse(row.payload_json))
+      .find((payload) => payload.intent_ref === intent.intentRef)
+    assert.deepEqual(settledEvent?.change_note_ids, ['NADI100CHANGE'])
   })
 })
 
