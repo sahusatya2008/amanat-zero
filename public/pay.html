@@ -1145,7 +1145,7 @@ $('startBtn').onclick = async () => {
     idempotency_key: idempotencyKey,
   }
   if (usesNotes(selectedMode)) {
-    const noteIds = noteEntries.map((entry) => entry.code.trim().toUpperCase())
+    const noteIds = noteEntries.map((entry) => entry.code.trim())
     body.noteIds = noteIds
     body.note_ids = noteIds
   }

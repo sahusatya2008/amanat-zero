@@ -73,8 +73,10 @@ function validNoteIds(value: unknown): string[] {
     throw new AppError('enter at least one Nadi note ID', 400, 'NOTE_IDS_REQUIRED')
   }
   if (value.length > 50) throw new AppError('at most 50 note IDs can be used in one payment')
-  const ids = value.map((entry) => String(entry || '').trim().toUpperCase())
-  if (ids.some((entry) => !/^[A-Z0-9_-]{6,64}$/.test(entry))) {
+  // Nadi signed note IDs are lowercase SHA-256 hex; spendable short codes are
+  // uppercase. Preserve the exact form instead of forcing one case.
+  const ids = value.map((entry) => String(entry || '').trim())
+  if (ids.some((entry) => !/^[A-Za-z0-9_-]{6,64}$/.test(entry))) {
     throw new AppError('note IDs must be 6–64 letters, digits, dashes or underscores')
   }
   if (new Set(ids).size !== ids.length) throw new AppError('a note ID cannot be used twice in one payment')
