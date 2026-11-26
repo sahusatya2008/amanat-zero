@@ -783,6 +783,10 @@ test('HTTP surface serves pages, strict partner flow, checkout and the rebuilt a
       assert.equal(response.status, 200, page)
       assert.match(await response.text(), /SNSX|Amanat/i, page)
     }
+    const payPage = await fetch(base + '/pay/some-slug').then((response) => response.text())
+    assert.match(payPage, /id="detailsContinue"/)
+    assert.match(payPage, /id="successThanks"/)
+    assert.doesNotMatch(payPage, /payerFieldsTitle/)
     const health = await fetch(base + '/health').then((response) => response.json())
     assert.equal(health.real_money, false)
     assert.equal(health.partner_integration, 'local closed-loop bridge')

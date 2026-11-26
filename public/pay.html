@@ -1034,7 +1034,6 @@ function selectMode(mode) {
 
   $('payerFields').classList.toggle('hidden', mode === 'AMANAT_BALANCE')
   $('spinFields').classList.toggle('hidden', mode !== 'SNSX_BANK')
-  $('payerFieldsTitle').textContent = usesNotes(mode) ? 'Nadi account' : 'Payer details'
   $('notesBlock').classList.toggle('hidden', !usesNotes(mode))
   $('qrBlock').classList.toggle('hidden', mode !== 'QR')
   $('balanceBlock').classList.toggle('hidden', mode !== 'AMANAT_BALANCE')
