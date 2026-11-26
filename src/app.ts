@@ -97,12 +97,23 @@ const HOST = process.env.AMANAT_HOST || '127.0.0.1'
 const ADMIN_TOKEN = process.env.AMANAT_ADMIN_TOKEN || 'sandbox-admin'
 const MAX_BODY = 1024 * 1024
 
+// Hardened response headers on every surface. Checkout pages deliberately use
+// inline scripts, so a strict CSP would break the sandboxed UI; the rest of
+// the browser-facing controls stay conservative.
+const SECURITY_HEADERS: Record<string, string> = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'DENY',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+}
+
 function json(res: http.ServerResponse, status: number, body: any) {
   const payload = JSON.stringify(body, null, 2)
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(payload),
     'cache-control': 'no-store',
+    ...SECURITY_HEADERS,
   })
   res.end(payload)
 }
@@ -112,6 +123,7 @@ function text(res: http.ServerResponse, status: number, body: string | Buffer, c
     'content-type': contentType,
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
+    ...SECURITY_HEADERS,
     ...(filename ? { 'content-disposition': `attachment; filename="${filename}"` } : {}),
   })
   res.end(body)
