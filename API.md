@@ -194,7 +194,7 @@ amount, reference and state. PINs are stored as scrypt hashes; only one active
 | `POST` | `/api/gateway/links` | Merchant link: `{amount_paise?, product_name?, description?, photo?, product_id?, customer_id?, settlement_provider, conditions?, valid_hours?}`. Requires an accepted settlement connection for that provider. |
 | `GET` | `/api/gateway/links` | Merchant's own links; customers see only links bound to them or already paid by them. No all-links registry is exposed. |
 | `GET` | `/api/gateway/links/:slug` | Public hosted-link view (no token), including `payment_modes` and signed `qr_payload` |
-| `GET` | `/api/gateway/links/:slug/qr.svg` | Locally rendered QR SVG for the signed checkout payload (no token, cached) |
+| `GET` | `/api/gateway/links/:slug/qr.svg` | Locally rendered QR SVG (no token, cached). Add `?intent=<id>&token=<pollingToken>` for the live QR bound to a checkout intent; the app settles that same reference with notes. |
 | `GET` | `/api/gateway/links/:slug/photo` | Link product photo bytes (no token) |
 | `GET` | `/api/gateway/links/:id/verify` | Public verification of the platform link signature (no token) |
 | `POST` | `/api/gateway/links/:id/close` | Merchant closes their own link |
@@ -205,7 +205,7 @@ amount, reference and state. PINs are stored as scrypt hashes; only one active
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/gateway/checkout/intents` | `{slug, mode: SNSX_BANK\|NADI_PAY\|QR, phone, payer_name?, spin?, note_ids?, idempotency_key}`. Creates a guest-capable intent; sPIN only starts the bank flow, and the banking PIN is entered only in the SNSX Bank app. Notes modes validate note IDs in Nadi and return change note IDs. |
+| `POST` | `/api/gateway/checkout/intents` | `{slug, mode: SNSX_BANK\|NADI_PAY\|QR, phone, payer_name?, spin?, note_ids?, idempotency_key}`. Creates a guest-capable intent; sPIN only starts the bank flow, and the banking PIN is entered only in the SNSX Bank app. `NADI_PAY` requires note IDs; `QR` may omit them and instead returns a live QR whose intent the Nadi app settles with notes (online or after offline sync). Change note IDs are returned by Nadi. |
 | `GET` | `/api/gateway/checkout/intents/:id?token=<pollingToken>` | Reads state only (`PENDING_APPROVAL`, `SETTLED`, `FAILED`, `CANCELLED`); refreshes the app decision. The polling token is not a dashboard credential. |
 | `POST` | `/api/gateway/checkout/intents/:id/cancel` | `{token}` cancels a pending intent. No web endpoint can approve or accept. |
 | `GET` | `/api/admin/gateway/checkout-intents` | Operator-only, read-only intent tracking with masked phone and no polling tokens. |
